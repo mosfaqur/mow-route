@@ -19,8 +19,8 @@ Unofficial personal volunteer tool (Meals on Wheels delivery). Not a Red Cross a
 - Client data (names, addresses, instructions, labels) stays on device. Only address strings/coordinates go to Google.
 - Debug logs may include client data only behind `BuildConfig.DEBUG`. Release never logs client data.
 - No analytics, crash-reporting or ad SDKs. `android:allowBackup="false"`.
-- Git: local only, no remote. `.gitignore` must exclude secrets, samples, screenshots, APKs and `parser/src/test/resources/real/` before any `git add`.
-- Commit only when asked. Commit trailer: `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`.
+- Git: remote is the private GitHub repo `mosfaqur/mow-route` (origin). `.gitignore` must exclude secrets, samples, screenshots, APKs and `parser/src/test/resources/real/` before any `git add`.
+- Commit only when asked. No `Co-Authored-By` trailer or other AI attribution in commits, PRs or contributor metadata. Push only when asked.
 
 ## Parser notes
 - Sample sheets: `samples/page66.jpg` (8 clients), `samples/page67.jpg` (5 clients + footer). Ground truth table is in the project brief.
