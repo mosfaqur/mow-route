@@ -111,6 +111,8 @@ class SummaryViewModel(
 @Composable
 fun SummaryScreen(
     onHome: () -> Unit,
+    onPlan: () -> Unit,
+    onDeliver: () -> Unit,
     vm: SummaryViewModel = viewModel(),
 ) {
     val ui by vm.state.collectAsStateWithLifecycle()
@@ -162,6 +164,12 @@ fun SummaryScreen(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 ) { Text("Copy summary") }
                 if (ui.copied) Text("Copied to the clipboard.", style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = onPlan, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text("Plan route")
+                }
+                OutlinedButton(onClick = onDeliver, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text("Start delivery")
+                }
                 Button(onClick = onHome, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                     Text("Back to home", style = MaterialTheme.typography.titleMedium)
                 }

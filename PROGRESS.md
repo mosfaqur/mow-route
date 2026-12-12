@@ -23,6 +23,17 @@
 - Network reachable: dl.google.com, services.gradle.org, maven.google.com.
 - `secrets.properties` present with one `MAPS_API_KEY=` line (not opened).
 
+## Plan fixes
+- Depot: the stored address was garbled by an earlier test entry. It has been cleared, so the Plan and Settings fields are empty. Enter the real depot address in Settings or on the Plan screen. No address was guessed.
+- Order and Route-ends chips now wrap onto a second line (FlowRow). All four order options, including Custom, are visible on a phone.
+- Checked on the phone: Settings saved the cleared depot; Plan shows "Enter the depot address."; all four order options are visible. Not checked: a route calculation with the new depot.
+
+## Navigation fix after review
+- Cause: "Finish review" set the sheet to DONE, the same status as a finished delivery. Home sent DONE sheets to Summary, which had no link to Plan or Delivery, so the route and navigation were unreachable.
+- Fix: a new REVIEWED status means review is finished and the sheet is ready to plan and deliver. Finish review opens the Plan screen. Home labels it "Ready to plan and deliver" and opens Plan. DONE now only means delivery is finished. Summary gets "Plan route" and "Start delivery" buttons, so sheets finished under the old behaviour can still be reached.
+- Checked on the phone: Load test images, Review, Finish review lands on Plan; Home shows "Ready to plan and deliver" and tapping it opens Plan. Not checked on the phone: Summary's new buttons, and the full path Plan to Start delivery to Finish run.
+- Debug data note: runs 5 and 6 on the test phone were marked DONE by the old Finish review (no deliveries). They reach Summary, and from there Plan route works.
+
 ## UX round after milestone 7
 - Cause of "last scan gone": Home only offered the newest open sheet. After "Finish review" or delivery a sheet disappeared with no way back, and older open sheets were unreachable (and never purged). Home now lists every stored sheet (open and finished) with stop count, sheet date and scan time. Open ones go to Review; finished ones go to the Summary.
 - Settings is real now: depot address, welfare number, meal warning (15 to 240 min), keep-sheets days (1 to 365), daily Google request cap (20 to 2000), delete all stored sheets, version and privacy note. Delivery and the request budget read these values.

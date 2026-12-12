@@ -29,7 +29,7 @@ data class RunEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val createdAt: Long,
     val updatedAt: Long,
-    /** [STATUS_OPEN] while being reviewed; [STATUS_DONE] once the user finishes review. */
+    /** [STATUS_OPEN] while being reviewed; [STATUS_REVIEWED] once review is finished, ready to plan and deliver; [STATUS_DONE] after delivery is finished. */
     val status: String,
     val routeTitle: String?,
     val sheetDate: String?,
@@ -40,6 +40,7 @@ data class RunEntity(
 ) {
     companion object {
         const val STATUS_OPEN = "OPEN"
+        const val STATUS_REVIEWED = "REVIEWED"
         const val STATUS_DONE = "DONE"
     }
 }

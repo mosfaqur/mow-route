@@ -46,6 +46,12 @@ class SheetRepository private constructor(private val dao: SheetDao) {
         dao.replaceStops(runId, draft.stops.toEntities(runId))
     }
 
+    /** Review finished: the sheet is ready to plan and deliver. */
+    suspend fun markReviewed(runId: Long, now: Long) {
+        val run = dao.run(runId) ?: return
+        dao.updateRun(run.copy(status = RunEntity.STATUS_REVIEWED, updatedAt = now))
+    }
+
     suspend fun markDone(runId: Long, now: Long) {
         val run = dao.run(runId) ?: return
         dao.updateRun(run.copy(status = RunEntity.STATUS_DONE, updatedAt = now))

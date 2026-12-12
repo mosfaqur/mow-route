@@ -3,6 +3,7 @@ package nz.volunteer.mowroute.ui.plan
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -102,7 +103,10 @@ fun PlanScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Order", style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     OrderMode.values().forEach { mode ->
                         FilterChip(
                             selected = ui.mode == mode,
@@ -112,7 +116,10 @@ fun PlanScreen(
                     }
                 }
                 Text("Route ends", style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     FilterChip(
                         selected = ui.endOption == EndOption.LOOP_TO_START,
                         onClick = { vm.setEnd(EndOption.LOOP_TO_START) },
@@ -185,7 +192,7 @@ fun PlanScreen(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                TextButton(onClick = onBack) { Text("Back to review") }
+                TextButton(onClick = onBack) { Text("Back") }
             }
         }
     }

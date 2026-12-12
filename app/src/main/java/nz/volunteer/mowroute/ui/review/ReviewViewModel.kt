@@ -67,7 +67,7 @@ class ReviewViewModel(
 
     fun finish(onDone: () -> Unit) {
         viewModelScope.launch {
-            saveLock.withLock { repository.markDone(runId, System.currentTimeMillis()) }
+            saveLock.withLock { repository.markReviewed(runId, System.currentTimeMillis()) }
             onDone()
         }
     }

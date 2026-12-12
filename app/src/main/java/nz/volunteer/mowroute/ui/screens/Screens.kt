@@ -109,6 +109,7 @@ fun HomeScreen(
 private fun SheetRow(recent: RecentRun, onClick: () -> Unit) {
     val run = recent.run
     val open = run.status == RunEntity.STATUS_OPEN
+    val reviewed = run.status == RunEntity.STATUS_REVIEWED
     val zone = ZoneId.systemDefault()
     val scanned = changedFormat.format(Instant.ofEpochMilli(run.createdAt).atZone(zone))
     val changed = changedFormat.format(Instant.ofEpochMilli(run.updatedAt).atZone(zone))
@@ -116,18 +117,18 @@ private fun SheetRow(recent: RecentRun, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .semantics { contentDescription = "${run.routeTitle ?: "Sheet"}, ${if (open) "to review" else "finished"}" },
+            .semantics { contentDescription = "${run.routeTitle ?: "Sheet"}, ${statusLabel(run.status)}" },
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(run.routeTitle ?: "Untitled sheet", style = MaterialTheme.typography.titleMedium)
             Text(
                 buildString {
-                    append(if (open) "To review" else "Finished")
+                    append(statusLabel(run.status))
                     append(" · ${recent.stopCount} stop${if (recent.stopCount == 1) "" else "s"}")
                     run.sheetDate?.let { append(" · sheet $it") }
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (open) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                color = if (open || reviewed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 "Scanned $scanned · last change $changed",
@@ -136,4 +137,10 @@ private fun SheetRow(recent: RecentRun, onClick: () -> Unit) {
             )
         }
     }
+}
+
+private fun statusLabel(status: String): String = when (status) {
+    RunEntity.STATUS_OPEN -> "To review"
+    RunEntity.STATUS_REVIEWED -> "Ready to plan and deliver"
+    else -> "Finished"
 }

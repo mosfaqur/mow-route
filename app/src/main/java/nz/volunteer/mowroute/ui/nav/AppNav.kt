@@ -54,10 +54,10 @@ fun AppNav() {
             HomeScreen(
                 sheets = sheets,
                 onOpenSheet = { run ->
-                    if (run.status == RunEntity.STATUS_OPEN) {
-                        nav.navigate(Routes.review(run.id))
-                    } else {
-                        nav.navigate(Routes.summary(run.id))
+                    when (run.status) {
+                        RunEntity.STATUS_OPEN -> nav.navigate(Routes.review(run.id))
+                        RunEntity.STATUS_REVIEWED -> nav.navigate(Routes.plan(run.id))
+                        else -> nav.navigate(Routes.summary(run.id))
                     }
                 },
                 onScan = { nav.navigate(Routes.scan()) },
@@ -85,10 +85,14 @@ fun AppNav() {
         composable(
             route = Routes.REVIEW_ROUTE,
             arguments = listOf(navArgument(Routes.REVIEW_ARG) { type = NavType.LongType }),
-        ) {
+        ) { entry ->
             ReviewScreen(
                 onBack = { nav.popBackStack() },
-                onFinished = { nav.popBackStack(Routes.HOME, inclusive = false) },
+                onFinished = {
+                    // Review done: go straight to the route, where Start delivery is.
+                    val id = entry.arguments?.getLong(Routes.REVIEW_ARG) ?: return@ReviewScreen
+                    nav.navigate(Routes.plan(id)) { popUpTo(Routes.HOME) }
+                },
                 onPlan = { id -> nav.navigate(Routes.plan(id)) },
             )
         }
@@ -115,8 +119,13 @@ fun AppNav() {
         composable(
             route = Routes.SUMMARY_ROUTE,
             arguments = listOf(navArgument(Routes.REVIEW_ARG) { type = NavType.LongType }),
-        ) {
-            SummaryScreen(onHome = { nav.popBackStack(Routes.HOME, inclusive = false) })
+        ) { entry ->
+            val id = entry.arguments?.getLong(Routes.REVIEW_ARG) ?: 0L
+            SummaryScreen(
+                onHome = { nav.popBackStack(Routes.HOME, inclusive = false) },
+                onPlan = { nav.navigate(Routes.plan(id)) },
+                onDeliver = { nav.navigate(Routes.delivery(id)) },
+            )
         }
         composable(Routes.SETTINGS) {
             SettingsScreen(onBack = { nav.popBackStack() })
