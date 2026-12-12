@@ -1,0 +1,74 @@
+package nz.volunteer.mowroute.parser.delivery
+
+/** What happened at a stop. A stop with no outcome is still to do. */
+enum class DeliveryOutcome(val label: String) {
+    DELIVERED("Delivered"),
+    NO_ANSWER("No answer"),
+    FAILED("Could not deliver"),
+    SKIPPED("Skipped"),
+}
+
+object DeliveryRules {
+    /** Above this speed the delivery buttons are locked, so a driver cannot record stops while moving. */
+    const val SPEED_LOCK_KMH = 10.0
+
+    /** A meal out longer than this is flagged. Set from the food-safety rule used in this app; confirm with the coordinator. */
+    const val MEAL_WARNING_MINUTES = 60L
+
+    fun isSpeedLocked(speedMetresPerSecond: Float?): Boolean =
+        speedMetresPerSecond != null && speedMetresPerSecond * 3.6 > SPEED_LOCK_KMH
+
+    /** The next stop in [order] with no outcome yet, or null when every stop is done. */
+    fun nextPending(order: List<String>, outcomes: Map<String, DeliveryOutcome>): String? =
+        order.firstOrNull { it !in outcomes }
+
+    fun isMealLate(startedAtMillis: Long, nowMillis: Long): Boolean =
+        nowMillis - startedAtMillis > MEAL_WARNING_MINUTES * 60_000L
+
+    /**
+     * Turns a printed address into words for text-to-speech. "2/192 New Windsor Road" becomes
+     * "unit 2, 192 New Windsor Road", so the unit is not read as a fraction.
+     */
+    fun speakableAddress(display: String): String {
+        val unit = Regex("""^(\d+)/(\d+)\s+(.*)$""").find(display.trim())
+        return if (unit != null) {
+            "unit ${unit.groupValues[1]}, ${unit.groupValues[2]} ${unit.groupValues[3]}"
+        } else {
+            display.trim()
+        }
+    }
+
+    /** Counts per outcome, plus the number still to do. */
+    fun tally(order: List<String>, outcomes: Map<String, DeliveryOutcome>): Map<String, Int> {
+        val result = linkedMapOf<String, Int>()
+        DeliveryOutcome.values().forEach { result[it.label] = 0 }
+        result["To do"] = 0
+        order.forEach { key ->
+            val outcome = outcomes[key]
+            val label = outcome?.label ?: "To do"
+            result[label] = (result[label] ?: 0) + 1
+        }
+        return result
+    }
+}
+
+/** One stop in a run summary. [clientIds] are printed IDs; they are not names, so the summary stays short. */
+data class SummaryRow(val number: Int, val address: String, val outcome: DeliveryOutcome?, val clientIds: List<String>)
+
+object RunSummaryText {
+    /** Plain text for copying to a coordinator. */
+    fun build(routeTitle: String?, sheetDate: String?, rows: List<SummaryRow>): String = buildString {
+        appendLine("Meals run: ${routeTitle ?: "route not read"}")
+        sheetDate?.let { appendLine("Date: $it") }
+        val done = rows.count { it.outcome != null }
+        appendLine("Stops: $done of ${rows.size} recorded")
+        rows.groupBy { it.outcome?.label ?: "To do" }.forEach { (label, group) ->
+            appendLine("$label: ${group.size}")
+        }
+        appendLine()
+        rows.forEach { row ->
+            val ids = if (row.clientIds.isEmpty()) "" else " (${row.clientIds.joinToString(", ")})"
+            appendLine("${row.number}. ${row.address}$ids: ${row.outcome?.label ?: "To do"}")
+        }
+    }.trimEnd()
+}

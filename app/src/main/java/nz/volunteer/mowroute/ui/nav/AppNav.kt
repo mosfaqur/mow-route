@@ -1,0 +1,118 @@
+package nz.volunteer.mowroute.ui.nav
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import nz.volunteer.mowroute.ui.home.HomeViewModel
+import nz.volunteer.mowroute.ui.delivery.DeliveryScreen
+import nz.volunteer.mowroute.ui.plan.PlanScreen
+import nz.volunteer.mowroute.ui.review.ReviewScreen
+import nz.volunteer.mowroute.ui.summary.SummaryScreen
+import nz.volunteer.mowroute.ui.scan.ScanScreen
+import nz.volunteer.mowroute.ui.screens.HomeScreen
+import nz.volunteer.mowroute.ui.screens.PlaceholderScreen
+
+/** Screen routes. Placeholders are replaced milestone by milestone. */
+object Routes {
+    const val HOME = "home"
+    const val SCAN = "scan"
+    const val SCAN_TEST_ARG = "test"
+    const val SCAN_ROUTE = "$SCAN?$SCAN_TEST_ARG={$SCAN_TEST_ARG}"
+    const val REVIEW_ARG = "runId"
+    const val REVIEW_ROUTE = "review/{$REVIEW_ARG}"
+    const val PLAN_ROUTE = "plan/{$REVIEW_ARG}"
+    const val DELIVERY_ROUTE = "delivery/{$REVIEW_ARG}"
+    const val SUMMARY_ROUTE = "summary/{$REVIEW_ARG}"
+    const val PLAN = "plan"
+    const val SETTINGS = "settings"
+
+    fun scan(withTestImages: Boolean = false) = "$SCAN?$SCAN_TEST_ARG=$withTestImages"
+
+    fun review(runId: Long) = "review/$runId"
+
+    fun plan(runId: Long) = "plan/$runId"
+
+    fun delivery(runId: Long) = "delivery/$runId"
+
+    fun summary(runId: Long) = "summary/$runId"
+}
+
+@Composable
+fun AppNav() {
+    val nav = rememberNavController()
+    NavHost(navController = nav, startDestination = Routes.HOME) {
+        composable(Routes.HOME) {
+            val home: HomeViewModel = viewModel()
+            val openRunId by home.openRunId.collectAsStateWithLifecycle()
+            HomeScreen(
+                openRunId = openRunId,
+                onResume = { nav.navigate(Routes.review(it)) },
+                onScan = { nav.navigate(Routes.scan()) },
+                onLoadTestImages = { nav.navigate(Routes.scan(withTestImages = true)) },
+                onSettings = { nav.navigate(Routes.SETTINGS) },
+            )
+        }
+        composable(
+            route = Routes.SCAN_ROUTE,
+            arguments = listOf(
+                navArgument(Routes.SCAN_TEST_ARG) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                },
+            ),
+        ) { entry ->
+            ScanScreen(
+                startWithTestImages = entry.arguments?.getBoolean(Routes.SCAN_TEST_ARG) ?: false,
+                onBack = { nav.popBackStack() },
+                onReview = { runId ->
+                    nav.navigate(Routes.review(runId)) { popUpTo(Routes.HOME) }
+                },
+            )
+        }
+        composable(
+            route = Routes.REVIEW_ROUTE,
+            arguments = listOf(navArgument(Routes.REVIEW_ARG) { type = NavType.LongType }),
+        ) {
+            ReviewScreen(
+                onBack = { nav.popBackStack() },
+                onFinished = { nav.popBackStack(Routes.HOME, inclusive = false) },
+                onPlan = { id -> nav.navigate(Routes.plan(id)) },
+            )
+        }
+        composable(
+            route = Routes.PLAN_ROUTE,
+            arguments = listOf(navArgument(Routes.REVIEW_ARG) { type = NavType.LongType }),
+        ) {
+            PlanScreen(
+                onBack = { nav.popBackStack() },
+                onStartDelivery = { id -> nav.navigate(Routes.delivery(id)) },
+            )
+        }
+        composable(
+            route = Routes.DELIVERY_ROUTE,
+            arguments = listOf(navArgument(Routes.REVIEW_ARG) { type = NavType.LongType }),
+        ) { entry ->
+            DeliveryScreen(
+                onFinished = {
+                    val id = entry.arguments?.getLong(Routes.REVIEW_ARG) ?: return@DeliveryScreen
+                    nav.navigate(Routes.summary(id)) { popUpTo(Routes.HOME) }
+                },
+            )
+        }
+        composable(
+            route = Routes.SUMMARY_ROUTE,
+            arguments = listOf(navArgument(Routes.REVIEW_ARG) { type = NavType.LongType }),
+        ) {
+            SummaryScreen(onHome = { nav.popBackStack(Routes.HOME, inclusive = false) })
+        }
+        composable(Routes.SETTINGS) {
+            PlaceholderScreen("Settings", "Settings arrive in a later milestone.") { nav.popBackStack() }
+        }
+    }
+}

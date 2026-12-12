@@ -1,0 +1,24 @@
+# Secrets and local config
+secrets.properties
+local.properties
+*.jks
+*.keystore
+
+# Client data (never commit)
+samples/
+screenshots/
+*.jpeg
+*.jpg
+parser/src/test/resources/real/
+
+# Build output
+*.apk
+*.aab
+build/
+.gradle/
+.idea/
+*.iml
+.kotlin/
+captures/
+.DS_Store
+keystore.properties

@@ -1,0 +1,2233 @@
+{
+  "schemaVersion": 1,
+  "source": "synthetic-fixture",
+  "capturedAtEpochMs": 0,
+  "pages": [
+    {
+      "pageIndex": 0,
+      "width": 1700,
+      "height": 1182,
+      "blocks": [
+        {
+          "text": "H9 - TST - Testville AKL- Testkitchen 07 December 26, Monday ID Address Name Delivery Instructions Meal & Qty Label 1111 1 Example Street Testville JONES Pat Front door - knock MN 1 SM DS 1 SDS NO PORK 2222 9 Sample Road Testville WHITE Sam CAUTION - STEP MN 1 STD DS 1 SDS 5 rusty 3333 1 Example Street Testville BROWN Lee MN 1 SM DS 1 SDS MN Mains 3 DS Desserts 3 STD Standard Meal 1 SM Special Meal 2 SDS Standard Dessert 3 No of Clients: 3 Page 1 of 1",
+          "box": {
+            "left": 0,
+            "top": 0,
+            "right": 1700,
+            "bottom": 1182
+          },
+          "lines": [
+            {
+              "text": "H9",
+              "box": {
+                "left": 107,
+                "top": 80,
+                "right": 129,
+                "bottom": 100
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "H9",
+                  "box": {
+                    "left": 107,
+                    "top": 80,
+                    "right": 129,
+                    "bottom": 100
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "-",
+              "box": {
+                "left": 140,
+                "top": 80,
+                "right": 151,
+                "bottom": 100
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "-",
+                  "box": {
+                    "left": 140,
+                    "top": 80,
+                    "right": 151,
+                    "bottom": 100
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "TST",
+              "box": {
+                "left": 160,
+                "top": 80,
+                "right": 193,
+                "bottom": 100
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "TST",
+                  "box": {
+                    "left": 160,
+                    "top": 80,
+                    "right": 193,
+                    "bottom": 100
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "-",
+              "box": {
+                "left": 200,
+                "top": 80,
+                "right": 211,
+                "bottom": 100
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "-",
+                  "box": {
+                    "left": 200,
+                    "top": 80,
+                    "right": 211,
+                    "bottom": 100
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Testville",
+              "box": {
+                "left": 220,
+                "top": 80,
+                "right": 319,
+                "bottom": 100
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Testville",
+                  "box": {
+                    "left": 220,
+                    "top": 80,
+                    "right": 319,
+                    "bottom": 100
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "AKL-",
+              "box": {
+                "left": 702,
+                "top": 80,
+                "right": 746,
+                "bottom": 100
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "AKL-",
+                  "box": {
+                    "left": 702,
+                    "top": 80,
+                    "right": 746,
+                    "bottom": 100
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Testkitchen",
+              "box": {
+                "left": 760,
+                "top": 80,
+                "right": 881,
+                "bottom": 100
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Testkitchen",
+                  "box": {
+                    "left": 760,
+                    "top": 80,
+                    "right": 881,
+                    "bottom": 100
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "07",
+              "box": {
+                "left": 1295,
+                "top": 80,
+                "right": 1317,
+                "bottom": 100
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "07",
+                  "box": {
+                    "left": 1295,
+                    "top": 80,
+                    "right": 1317,
+                    "bottom": 100
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "December",
+              "box": {
+                "left": 1330,
+                "top": 80,
+                "right": 1418,
+                "bottom": 100
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "December",
+                  "box": {
+                    "left": 1330,
+                    "top": 80,
+                    "right": 1418,
+                    "bottom": 100
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "26,",
+              "box": {
+                "left": 1420,
+                "top": 80,
+                "right": 1453,
+                "bottom": 100
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "26,",
+                  "box": {
+                    "left": 1420,
+                    "top": 80,
+                    "right": 1453,
+                    "bottom": 100
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Monday",
+              "box": {
+                "left": 1460,
+                "top": 80,
+                "right": 1526,
+                "bottom": 100
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Monday",
+                  "box": {
+                    "left": 1460,
+                    "top": 80,
+                    "right": 1526,
+                    "bottom": 100
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "ID",
+              "box": {
+                "left": 107,
+                "top": 135,
+                "right": 129,
+                "bottom": 155
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "ID",
+                  "box": {
+                    "left": 107,
+                    "top": 135,
+                    "right": 129,
+                    "bottom": 155
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Address",
+              "box": {
+                "left": 160,
+                "top": 135,
+                "right": 237,
+                "bottom": 155
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Address",
+                  "box": {
+                    "left": 160,
+                    "top": 135,
+                    "right": 237,
+                    "bottom": 155
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Name",
+              "box": {
+                "left": 511,
+                "top": 135,
+                "right": 555,
+                "bottom": 155
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Name",
+                  "box": {
+                    "left": 511,
+                    "top": 135,
+                    "right": 555,
+                    "bottom": 155
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Delivery",
+              "box": {
+                "left": 750,
+                "top": 135,
+                "right": 838,
+                "bottom": 155
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Delivery",
+                  "box": {
+                    "left": 750,
+                    "top": 135,
+                    "right": 838,
+                    "bottom": 155
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Instructions",
+              "box": {
+                "left": 830,
+                "top": 135,
+                "right": 962,
+                "bottom": 155
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Instructions",
+                  "box": {
+                    "left": 830,
+                    "top": 135,
+                    "right": 962,
+                    "bottom": 155
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Meal",
+              "box": {
+                "left": 1132,
+                "top": 135,
+                "right": 1176,
+                "bottom": 155
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Meal",
+                  "box": {
+                    "left": 1132,
+                    "top": 135,
+                    "right": 1176,
+                    "bottom": 155
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "&",
+              "box": {
+                "left": 1200,
+                "top": 135,
+                "right": 1211,
+                "bottom": 155
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "&",
+                  "box": {
+                    "left": 1200,
+                    "top": 135,
+                    "right": 1211,
+                    "bottom": 155
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Qty",
+              "box": {
+                "left": 1220,
+                "top": 135,
+                "right": 1253,
+                "bottom": 155
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Qty",
+                  "box": {
+                    "left": 1220,
+                    "top": 135,
+                    "right": 1253,
+                    "bottom": 155
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Label",
+              "box": {
+                "left": 1316,
+                "top": 135,
+                "right": 1371,
+                "bottom": 155
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Label",
+                  "box": {
+                    "left": 1316,
+                    "top": 135,
+                    "right": 1371,
+                    "bottom": 155
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "1111",
+              "box": {
+                "left": 109,
+                "top": 176,
+                "right": 153,
+                "bottom": 196
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "1111",
+                  "box": {
+                    "left": 109,
+                    "top": 176,
+                    "right": 153,
+                    "bottom": 196
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "1",
+              "box": {
+                "left": 160,
+                "top": 176,
+                "right": 171,
+                "bottom": 196
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "1",
+                  "box": {
+                    "left": 160,
+                    "top": 176,
+                    "right": 171,
+                    "bottom": 196
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Example",
+              "box": {
+                "left": 185,
+                "top": 176,
+                "right": 262,
+                "bottom": 196
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Example",
+                  "box": {
+                    "left": 185,
+                    "top": 176,
+                    "right": 262,
+                    "bottom": 196
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Street",
+              "box": {
+                "left": 276,
+                "top": 176,
+                "right": 342,
+                "bottom": 196
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Street",
+                  "box": {
+                    "left": 276,
+                    "top": 176,
+                    "right": 342,
+                    "bottom": 196
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Testville",
+              "box": {
+                "left": 356,
+                "top": 176,
+                "right": 455,
+                "bottom": 196
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Testville",
+                  "box": {
+                    "left": 356,
+                    "top": 176,
+                    "right": 455,
+                    "bottom": 196
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "JONES",
+              "box": {
+                "left": 511,
+                "top": 176,
+                "right": 566,
+                "bottom": 196
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "JONES",
+                  "box": {
+                    "left": 511,
+                    "top": 176,
+                    "right": 566,
+                    "bottom": 196
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Pat",
+              "box": {
+                "left": 571,
+                "top": 176,
+                "right": 604,
+                "bottom": 196
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Pat",
+                  "box": {
+                    "left": 571,
+                    "top": 176,
+                    "right": 604,
+                    "bottom": 196
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Front",
+              "box": {
+                "left": 751,
+                "top": 176,
+                "right": 806,
+                "bottom": 196
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Front",
+                  "box": {
+                    "left": 751,
+                    "top": 176,
+                    "right": 806,
+                    "bottom": 196
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "door",
+              "box": {
+                "left": 820,
+                "top": 176,
+                "right": 864,
+                "bottom": 196
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "door",
+                  "box": {
+                    "left": 820,
+                    "top": 176,
+                    "right": 864,
+                    "bottom": 196
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "-",
+              "box": {
+                "left": 878,
+                "top": 176,
+                "right": 889,
+                "bottom": 196
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "-",
+                  "box": {
+                    "left": 878,
+                    "top": 176,
+                    "right": 889,
+                    "bottom": 196
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "knock",
+              "box": {
+                "left": 903,
+                "top": 176,
+                "right": 958,
+                "bottom": 196
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "knock",
+                  "box": {
+                    "left": 903,
+                    "top": 176,
+                    "right": 958,
+                    "bottom": 196
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "MN",
+              "box": {
+                "left": 1132,
+                "top": 176,
+                "right": 1154,
+                "bottom": 196
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "MN",
+                  "box": {
+                    "left": 1132,
+                    "top": 176,
+                    "right": 1154,
+                    "bottom": 196
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "1",
+              "box": {
+                "left": 1172,
+                "top": 176,
+                "right": 1183,
+                "bottom": 196
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "1",
+                  "box": {
+                    "left": 1172,
+                    "top": 176,
+                    "right": 1183,
+                    "bottom": 196
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "SM",
+              "box": {
+                "left": 1184,
+                "top": 176,
+                "right": 1206,
+                "bottom": 196
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "SM",
+                  "box": {
+                    "left": 1184,
+                    "top": 176,
+                    "right": 1206,
+                    "bottom": 196
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "DS",
+              "box": {
+                "left": 1132,
+                "top": 225,
+                "right": 1154,
+                "bottom": 245
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "DS",
+                  "box": {
+                    "left": 1132,
+                    "top": 225,
+                    "right": 1154,
+                    "bottom": 245
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "1",
+              "box": {
+                "left": 1172,
+                "top": 225,
+                "right": 1183,
+                "bottom": 245
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "1",
+                  "box": {
+                    "left": 1172,
+                    "top": 225,
+                    "right": 1183,
+                    "bottom": 245
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "SDS",
+              "box": {
+                "left": 1184,
+                "top": 225,
+                "right": 1217,
+                "bottom": 245
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "SDS",
+                  "box": {
+                    "left": 1184,
+                    "top": 225,
+                    "right": 1217,
+                    "bottom": 245
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "NO",
+              "box": {
+                "left": 1316,
+                "top": 176,
+                "right": 1338,
+                "bottom": 196
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "NO",
+                  "box": {
+                    "left": 1316,
+                    "top": 176,
+                    "right": 1338,
+                    "bottom": 196
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "PORK",
+              "box": {
+                "left": 1352,
+                "top": 176,
+                "right": 1396,
+                "bottom": 196
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "PORK",
+                  "box": {
+                    "left": 1352,
+                    "top": 176,
+                    "right": 1396,
+                    "bottom": 196
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "2222",
+              "box": {
+                "left": 109,
+                "top": 300,
+                "right": 153,
+                "bottom": 320
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "2222",
+                  "box": {
+                    "left": 109,
+                    "top": 300,
+                    "right": 153,
+                    "bottom": 320
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "9",
+              "box": {
+                "left": 160,
+                "top": 300,
+                "right": 171,
+                "bottom": 320
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "9",
+                  "box": {
+                    "left": 160,
+                    "top": 300,
+                    "right": 171,
+                    "bottom": 320
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Sample",
+              "box": {
+                "left": 185,
+                "top": 300,
+                "right": 251,
+                "bottom": 320
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Sample",
+                  "box": {
+                    "left": 185,
+                    "top": 300,
+                    "right": 251,
+                    "bottom": 320
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Road",
+              "box": {
+                "left": 265,
+                "top": 300,
+                "right": 309,
+                "bottom": 320
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Road",
+                  "box": {
+                    "left": 265,
+                    "top": 300,
+                    "right": 309,
+                    "bottom": 320
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Testville",
+              "box": {
+                "left": 323,
+                "top": 300,
+                "right": 422,
+                "bottom": 320
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Testville",
+                  "box": {
+                    "left": 323,
+                    "top": 300,
+                    "right": 422,
+                    "bottom": 320
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "WHITE",
+              "box": {
+                "left": 511,
+                "top": 300,
+                "right": 566,
+                "bottom": 320
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "WHITE",
+                  "box": {
+                    "left": 511,
+                    "top": 300,
+                    "right": 566,
+                    "bottom": 320
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Sam",
+              "box": {
+                "left": 571,
+                "top": 300,
+                "right": 604,
+                "bottom": 320
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Sam",
+                  "box": {
+                    "left": 571,
+                    "top": 300,
+                    "right": 604,
+                    "bottom": 320
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "CAUTION",
+              "box": {
+                "left": 751,
+                "top": 300,
+                "right": 828,
+                "bottom": 320
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "CAUTION",
+                  "box": {
+                    "left": 751,
+                    "top": 300,
+                    "right": 828,
+                    "bottom": 320
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "-",
+              "box": {
+                "left": 842,
+                "top": 300,
+                "right": 853,
+                "bottom": 320
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "-",
+                  "box": {
+                    "left": 842,
+                    "top": 300,
+                    "right": 853,
+                    "bottom": 320
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "STEP",
+              "box": {
+                "left": 867,
+                "top": 300,
+                "right": 911,
+                "bottom": 320
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "STEP",
+                  "box": {
+                    "left": 867,
+                    "top": 300,
+                    "right": 911,
+                    "bottom": 320
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "MN",
+              "box": {
+                "left": 1132,
+                "top": 300,
+                "right": 1154,
+                "bottom": 320
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "MN",
+                  "box": {
+                    "left": 1132,
+                    "top": 300,
+                    "right": 1154,
+                    "bottom": 320
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "1",
+              "box": {
+                "left": 1172,
+                "top": 300,
+                "right": 1183,
+                "bottom": 320
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "1",
+                  "box": {
+                    "left": 1172,
+                    "top": 300,
+                    "right": 1183,
+                    "bottom": 320
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "STD",
+              "box": {
+                "left": 1184,
+                "top": 300,
+                "right": 1217,
+                "bottom": 320
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "STD",
+                  "box": {
+                    "left": 1184,
+                    "top": 300,
+                    "right": 1217,
+                    "bottom": 320
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "DS",
+              "box": {
+                "left": 1132,
+                "top": 349,
+                "right": 1154,
+                "bottom": 369
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "DS",
+                  "box": {
+                    "left": 1132,
+                    "top": 349,
+                    "right": 1154,
+                    "bottom": 369
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "1",
+              "box": {
+                "left": 1172,
+                "top": 349,
+                "right": 1183,
+                "bottom": 369
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "1",
+                  "box": {
+                    "left": 1172,
+                    "top": 349,
+                    "right": 1183,
+                    "bottom": 369
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "SDS",
+              "box": {
+                "left": 1184,
+                "top": 349,
+                "right": 1217,
+                "bottom": 369
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "SDS",
+                  "box": {
+                    "left": 1184,
+                    "top": 349,
+                    "right": 1217,
+                    "bottom": 369
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "5",
+              "box": {
+                "left": 300,
+                "top": 335,
+                "right": 311,
+                "bottom": 355
+              },
+              "confidence": 0.9,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "5",
+                  "box": {
+                    "left": 300,
+                    "top": 335,
+                    "right": 311,
+                    "bottom": 355
+                  },
+                  "confidence": 0.9
+                }
+              ]
+            },
+            {
+              "text": "rusty",
+              "box": {
+                "left": 1000,
+                "top": 330,
+                "right": 1055,
+                "bottom": 390
+              },
+              "confidence": 0.41,
+              "angle": 12.0,
+              "elements": [
+                {
+                  "text": "rusty",
+                  "box": {
+                    "left": 1000,
+                    "top": 330,
+                    "right": 1055,
+                    "bottom": 390
+                  },
+                  "confidence": 0.41
+                }
+              ]
+            },
+            {
+              "text": "3333",
+              "box": {
+                "left": 109,
+                "top": 430,
+                "right": 153,
+                "bottom": 450
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "3333",
+                  "box": {
+                    "left": 109,
+                    "top": 430,
+                    "right": 153,
+                    "bottom": 450
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "1",
+              "box": {
+                "left": 160,
+                "top": 430,
+                "right": 171,
+                "bottom": 450
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "1",
+                  "box": {
+                    "left": 160,
+                    "top": 430,
+                    "right": 171,
+                    "bottom": 450
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Example",
+              "box": {
+                "left": 185,
+                "top": 430,
+                "right": 262,
+                "bottom": 450
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Example",
+                  "box": {
+                    "left": 185,
+                    "top": 430,
+                    "right": 262,
+                    "bottom": 450
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Street",
+              "box": {
+                "left": 276,
+                "top": 430,
+                "right": 342,
+                "bottom": 450
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Street",
+                  "box": {
+                    "left": 276,
+                    "top": 430,
+                    "right": 342,
+                    "bottom": 450
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Testville",
+              "box": {
+                "left": 356,
+                "top": 430,
+                "right": 455,
+                "bottom": 450
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Testville",
+                  "box": {
+                    "left": 356,
+                    "top": 430,
+                    "right": 455,
+                    "bottom": 450
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "BROWN",
+              "box": {
+                "left": 511,
+                "top": 430,
+                "right": 566,
+                "bottom": 450
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "BROWN",
+                  "box": {
+                    "left": 511,
+                    "top": 430,
+                    "right": 566,
+                    "bottom": 450
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Lee",
+              "box": {
+                "left": 571,
+                "top": 430,
+                "right": 604,
+                "bottom": 450
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Lee",
+                  "box": {
+                    "left": 571,
+                    "top": 430,
+                    "right": 604,
+                    "bottom": 450
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "MN",
+              "box": {
+                "left": 1132,
+                "top": 430,
+                "right": 1154,
+                "bottom": 450
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "MN",
+                  "box": {
+                    "left": 1132,
+                    "top": 430,
+                    "right": 1154,
+                    "bottom": 450
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "1",
+              "box": {
+                "left": 1172,
+                "top": 430,
+                "right": 1183,
+                "bottom": 450
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "1",
+                  "box": {
+                    "left": 1172,
+                    "top": 430,
+                    "right": 1183,
+                    "bottom": 450
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "SM",
+              "box": {
+                "left": 1184,
+                "top": 430,
+                "right": 1206,
+                "bottom": 450
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "SM",
+                  "box": {
+                    "left": 1184,
+                    "top": 430,
+                    "right": 1206,
+                    "bottom": 450
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "DS",
+              "box": {
+                "left": 1132,
+                "top": 479,
+                "right": 1154,
+                "bottom": 499
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "DS",
+                  "box": {
+                    "left": 1132,
+                    "top": 479,
+                    "right": 1154,
+                    "bottom": 499
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "1",
+              "box": {
+                "left": 1172,
+                "top": 479,
+                "right": 1183,
+                "bottom": 499
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "1",
+                  "box": {
+                    "left": 1172,
+                    "top": 479,
+                    "right": 1183,
+                    "bottom": 499
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "SDS",
+              "box": {
+                "left": 1184,
+                "top": 479,
+                "right": 1217,
+                "bottom": 499
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "SDS",
+                  "box": {
+                    "left": 1184,
+                    "top": 479,
+                    "right": 1217,
+                    "bottom": 499
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "MN",
+              "box": {
+                "left": 657,
+                "top": 900,
+                "right": 679,
+                "bottom": 920
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "MN",
+                  "box": {
+                    "left": 657,
+                    "top": 900,
+                    "right": 679,
+                    "bottom": 920
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Mains",
+              "box": {
+                "left": 716,
+                "top": 900,
+                "right": 771,
+                "bottom": 920
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Mains",
+                  "box": {
+                    "left": 716,
+                    "top": 900,
+                    "right": 771,
+                    "bottom": 920
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "3",
+              "box": {
+                "left": 971,
+                "top": 900,
+                "right": 982,
+                "bottom": 920
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "3",
+                  "box": {
+                    "left": 971,
+                    "top": 900,
+                    "right": 982,
+                    "bottom": 920
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "DS",
+              "box": {
+                "left": 1044,
+                "top": 900,
+                "right": 1066,
+                "bottom": 920
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "DS",
+                  "box": {
+                    "left": 1044,
+                    "top": 900,
+                    "right": 1066,
+                    "bottom": 920
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Desserts",
+              "box": {
+                "left": 1096,
+                "top": 900,
+                "right": 1184,
+                "bottom": 920
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Desserts",
+                  "box": {
+                    "left": 1096,
+                    "top": 900,
+                    "right": 1184,
+                    "bottom": 920
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "3",
+              "box": {
+                "left": 1347,
+                "top": 900,
+                "right": 1358,
+                "bottom": 920
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "3",
+                  "box": {
+                    "left": 1347,
+                    "top": 900,
+                    "right": 1358,
+                    "bottom": 920
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "STD",
+              "box": {
+                "left": 654,
+                "top": 935,
+                "right": 687,
+                "bottom": 955
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "STD",
+                  "box": {
+                    "left": 654,
+                    "top": 935,
+                    "right": 687,
+                    "bottom": 955
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Standard",
+              "box": {
+                "left": 700,
+                "top": 935,
+                "right": 788,
+                "bottom": 955
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Standard",
+                  "box": {
+                    "left": 700,
+                    "top": 935,
+                    "right": 788,
+                    "bottom": 955
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Meal",
+              "box": {
+                "left": 790,
+                "top": 935,
+                "right": 834,
+                "bottom": 955
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Meal",
+                  "box": {
+                    "left": 790,
+                    "top": 935,
+                    "right": 834,
+                    "bottom": 955
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "1",
+              "box": {
+                "left": 967,
+                "top": 935,
+                "right": 978,
+                "bottom": 955
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "1",
+                  "box": {
+                    "left": 967,
+                    "top": 935,
+                    "right": 978,
+                    "bottom": 955
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "SM",
+              "box": {
+                "left": 654,
+                "top": 970,
+                "right": 676,
+                "bottom": 990
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "SM",
+                  "box": {
+                    "left": 654,
+                    "top": 970,
+                    "right": 676,
+                    "bottom": 990
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Special",
+              "box": {
+                "left": 700,
+                "top": 970,
+                "right": 777,
+                "bottom": 990
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Special",
+                  "box": {
+                    "left": 700,
+                    "top": 970,
+                    "right": 777,
+                    "bottom": 990
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Meal",
+              "box": {
+                "left": 790,
+                "top": 970,
+                "right": 834,
+                "bottom": 990
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Meal",
+                  "box": {
+                    "left": 790,
+                    "top": 970,
+                    "right": 834,
+                    "bottom": 990
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "2",
+              "box": {
+                "left": 967,
+                "top": 970,
+                "right": 978,
+                "bottom": 990
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "2",
+                  "box": {
+                    "left": 967,
+                    "top": 970,
+                    "right": 978,
+                    "bottom": 990
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "SDS",
+              "box": {
+                "left": 1041,
+                "top": 935,
+                "right": 1074,
+                "bottom": 955
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "SDS",
+                  "box": {
+                    "left": 1041,
+                    "top": 935,
+                    "right": 1074,
+                    "bottom": 955
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Standard",
+              "box": {
+                "left": 1100,
+                "top": 935,
+                "right": 1188,
+                "bottom": 955
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Standard",
+                  "box": {
+                    "left": 1100,
+                    "top": 935,
+                    "right": 1188,
+                    "bottom": 955
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Dessert",
+              "box": {
+                "left": 1190,
+                "top": 935,
+                "right": 1267,
+                "bottom": 955
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Dessert",
+                  "box": {
+                    "left": 1190,
+                    "top": 935,
+                    "right": 1267,
+                    "bottom": 955
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "3",
+              "box": {
+                "left": 1348,
+                "top": 935,
+                "right": 1359,
+                "bottom": 955
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "3",
+                  "box": {
+                    "left": 1348,
+                    "top": 935,
+                    "right": 1359,
+                    "bottom": 955
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "No",
+              "box": {
+                "left": 1409,
+                "top": 1000,
+                "right": 1431,
+                "bottom": 1020
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "No",
+                  "box": {
+                    "left": 1409,
+                    "top": 1000,
+                    "right": 1431,
+                    "bottom": 1020
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "of",
+              "box": {
+                "left": 1440,
+                "top": 1000,
+                "right": 1462,
+                "bottom": 1020
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "of",
+                  "box": {
+                    "left": 1440,
+                    "top": 1000,
+                    "right": 1462,
+                    "bottom": 1020
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Clients:",
+              "box": {
+                "left": 1470,
+                "top": 1000,
+                "right": 1558,
+                "bottom": 1020
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Clients:",
+                  "box": {
+                    "left": 1470,
+                    "top": 1000,
+                    "right": 1558,
+                    "bottom": 1020
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "3",
+              "box": {
+                "left": 1560,
+                "top": 1000,
+                "right": 1571,
+                "bottom": 1020
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "3",
+                  "box": {
+                    "left": 1560,
+                    "top": 1000,
+                    "right": 1571,
+                    "bottom": 1020
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "Page",
+              "box": {
+                "left": 1509,
+                "top": 1100,
+                "right": 1553,
+                "bottom": 1120
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "Page",
+                  "box": {
+                    "left": 1509,
+                    "top": 1100,
+                    "right": 1553,
+                    "bottom": 1120
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "1",
+              "box": {
+                "left": 1560,
+                "top": 1100,
+                "right": 1571,
+                "bottom": 1120
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "1",
+                  "box": {
+                    "left": 1560,
+                    "top": 1100,
+                    "right": 1571,
+                    "bottom": 1120
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "of",
+              "box": {
+                "left": 1580,
+                "top": 1100,
+                "right": 1602,
+                "bottom": 1120
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "of",
+                  "box": {
+                    "left": 1580,
+                    "top": 1100,
+                    "right": 1602,
+                    "bottom": 1120
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            },
+            {
+              "text": "1",
+              "box": {
+                "left": 1610,
+                "top": 1100,
+                "right": 1621,
+                "bottom": 1120
+              },
+              "confidence": 0.92,
+              "angle": 0.0,
+              "elements": [
+                {
+                  "text": "1",
+                  "box": {
+                    "left": 1610,
+                    "top": 1100,
+                    "right": 1621,
+                    "bottom": 1120
+                  },
+                  "confidence": 0.92
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

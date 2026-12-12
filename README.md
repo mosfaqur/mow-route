@@ -1,0 +1,96 @@
+# MOW Route
+
+An unofficial, personal Android tool for a Meals on Wheels delivery volunteer. It scans the printed delivery sheet on the phone, reads it on the device, lets you check the result, plans the route, and records each delivery as you drive.
+
+**Not a Red Cross app.** It uses no Red Cross name or logo.
+
+## What it does
+
+1. **Scan**: scan 1 to 3 pages of the printed sheet with the ML Kit document scanner. Text is read on the phone. The scan images are deleted once they are read.
+2. **Review**: check the clients, stops, meals, labels and flags. Struck-through handwriting is shown and never stored unless you keep it. Totals are checked against the sheet's footer after every edit.
+3. **Plan**: find a pin for each address (Google Places), then calculate a route (Google Routes) in one of four orders: optimised, my usual, sheet order, or custom. The route can end at the depot or at the last stop.
+4. **Deliver**: one stop at a time, with navigation, the address read aloud, a welfare line button, a meal timer, and the outcome of each stop. The outcome buttons are locked while the phone is moving above 10 km/h. An ongoing notification shows the next stop.
+5. **Summary**: a per-stop summary you can copy.
+
+## Privacy
+
+- The sheet contains clients' names, addresses and health information. **It stays on the phone.**
+- Only address strings (and the coordinates that come back) go to Google, for the Places and Routes calls. The depot address is sent the same way. Nothing else leaves the phone.
+- No analytics, crash-reporting, or advertising SDKs.
+- `android:allowBackup="false"`, and the data extraction rules exclude everything from cloud backup and device transfer.
+- Finished runs, with their client data, are **deleted 30 days** after they are finished (`HomeViewModel.RETENTION_DAYS`).
+- Release builds never log client data. Debug builds may, behind `BuildConfig.DEBUG`. The debug test-image button and the OCR dumps exist only in debug builds.
+
+## Cost safety
+
+- Google charges per request. Addresses are cached per address on the phone, so each address is searched once.
+- One Routes call is made per "Calculate route".
+- The app refuses more than **300 Google requests per day** on the phone (`DailyRequestBudget`). That is a guard against a runaway loop, not a budget.
+- Set a budget alert in the Google Cloud console. That is the real backstop.
+
+## Setup
+
+Requirements: JDK 21 (the system default JDK 25 is not used), and the Android SDK platform for compileSdk 37.2 (see `app/build.gradle.kts`).
+
+```sh
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+export ANDROID_HOME=/path/to/android-sdk     # or set sdk.dir in local.properties
+```
+
+1. Create `secrets.properties` in the project root with your Maps key:
+   ```
+   MAPS_API_KEY=your-key-here
+   ```
+   This file is git-ignored. Never commit it or print the key. `local.defaults.properties` is a committed placeholder.
+2. In the Google Cloud console, enable **Maps SDK for Android**, **Places API (New)** and **Routes API**.
+3. Restrict the key to **Android apps**: package `nz.volunteer.mowroute` (and `nz.volunteer.mowroute.debug` for debug builds), with the SHA-1 of each signing key. The debug SHA-1 is in `PROGRESS.md`.
+4. Build and install the debug app:
+   ```sh
+   ./gradlew installDebug
+   ```
+5. Run the unit tests (the parser has 58 JVM tests, and the real-sheet tests skip when the git-ignored photo dumps are absent):
+   ```sh
+   ./gradlew test
+   ```
+
+## Release build
+
+1. Create a keystore once, somewhere outside the repo. Keep the passwords safe; losing the key means you cannot update the app.
+   ```sh
+   keytool -genkeypair -v -keystore ~/keys/mow-route.jks -alias mow-route -keyalg RSA -keysize 2048 -validity 10000
+   ```
+2. Create `keystore.properties` in the project root (git-ignored):
+   ```
+   storeFile=/home/you/keys/mow-route.jks
+   storePassword=...
+   keyAlias=mow-route
+   keyPassword=...
+   ```
+3. Build:
+   ```sh
+   ./gradlew assembleRelease
+   ```
+   Without `keystore.properties` the APK is unsigned and cannot be installed.
+4. Add the **release** SHA-1 to the Maps key restriction. Then set `ANDROID_CERT_SHA1` in the release build type of `app/build.gradle.kts` (it is empty until you do), so REST calls from the release build are accepted. Until then, Places and Routes calls from a release build will be refused:
+   ```sh
+   keytool -list -v -keystore ~/keys/mow-route.jks -alias mow-route
+   ```
+
+The release build is not minified yet. It is about 56 MB, mostly the ML Kit and Maps libraries. Enabling R8 needs keep rules for Ktor, Room and serialization, and it has not been tested.
+
+## Known limits
+
+- **OCR misreads happen.** Two were found in the sample sheet (WILLIEMS for WILLIAMS, and a lost quote in 'Deaf'). Review is where they are corrected.
+- **Routes over 25 stops** are not split. The app falls back to a straight-line order, marked approximate.
+- **Delivery needs GPS.** Outcome buttons stay locked until the phone has a fix and is under 10 km/h.
+- **Welfare number** (`0800720000`) comes from the project plan. Confirm it with the coordinator.
+- **Meal warning** (60 minutes) is an assumption. Confirm the food-safety limit.
+- **No cloud parser.** Parsing is entirely on the phone.
+
+## Project layout
+
+- `app/`: Android app (Compose, Material 3, Room, Ktor, maps-compose, ML Kit).
+- `parser/`: pure Kotlin. OCR model, sheet parser, review edits, totals, route rules, delivery rules. JVM-tested.
+- `scripts/`: `smoke.sh` (install, launch, screenshot), `tap-desc.sh` (debug helper).
+- `PROGRESS.md`: milestone log and phone-test results.
+- `CLAUDE.md`: project conventions.
