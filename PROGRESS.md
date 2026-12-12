@@ -11,7 +11,7 @@
 
 ## Done
 - `.gitignore` created (secrets, local.properties, keystores, samples/, screenshots/, *.jpeg/*.jpg, real parser fixtures, build output).
-- `git init` (local only, no commits yet).
+- `git init` (local only at the time, no commits yet). Later pushed to the private GitHub repo `mosfaqur/mow-route`.
 - `samples/page66.jpg` and `samples/page67.jpg` copied from the root photos (originals left in place, git-ignored).
 - `CLAUDE.md` and `PROGRESS.md` written.
 
