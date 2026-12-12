@@ -28,6 +28,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun deleteRun(runId: Long) {
+        viewModelScope.launch { repository.discard(runId) }
+    }
+
     fun deleteAll(onDone: (Int) -> Unit) {
         viewModelScope.launch { onDone(repository.deleteAllRuns()) }
     }

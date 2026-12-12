@@ -62,6 +62,7 @@ fun AppNav() {
                 },
                 onScan = { nav.navigate(Routes.scan()) },
                 onLoadTestImages = { nav.navigate(Routes.scan(withTestImages = true)) },
+                onDeleteSheet = { run -> home.deleteRun(run.id) },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
             )
         }
@@ -93,7 +94,6 @@ fun AppNav() {
                     val id = entry.arguments?.getLong(Routes.REVIEW_ARG) ?: return@ReviewScreen
                     nav.navigate(Routes.plan(id)) { popUpTo(Routes.HOME) }
                 },
-                onPlan = { id -> nav.navigate(Routes.plan(id)) },
             )
         }
         composable(
@@ -110,6 +110,7 @@ fun AppNav() {
             arguments = listOf(navArgument(Routes.REVIEW_ARG) { type = NavType.LongType }),
         ) { entry ->
             DeliveryScreen(
+                onBack = { nav.popBackStack() },
                 onFinished = {
                     val id = entry.arguments?.getLong(Routes.REVIEW_ARG) ?: return@DeliveryScreen
                     nav.navigate(Routes.summary(id)) { popUpTo(Routes.HOME) }

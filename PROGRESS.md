@@ -23,6 +23,14 @@
 - Network reachable: dl.google.com, services.gradle.org, maven.google.com.
 - `secrets.properties` present with one `MAPS_API_KEY=` line (not opened).
 
+## UI/UX improvement pass (2026-12-13)
+- **Theme & system bars**: replaced baseline M3 purple with a high-contrast teal/slate light & dark palette (`Theme.kt`, `MowTheme.colors`) matching the launcher icon, and enabled edge-to-edge display (`MainActivity`).
+- **Delivery screen**: added `24 sp` meal badges per client, bumped addresses to `28 sp`, replaced empty clickable chips with color-coded warning/label badges, moved `Navigate` / `Speak` / `Welfare` into a compact action row, moved `Delivered` / `No answer` / `Can't deliver` / `Skip` into a sticky bottom bar, and added a top bar with Back, progress count, `Undo`, `Finish`, GPS status pill, and a persistent per-run meal timer (`SharedPreferences`, no longer reset on stop record).
+- **Plan screen**: fixed `"Find pins"` visibility so it appears whenever any stop or depot lacks a cached pin; added a top bar (`Save usual`), `LatLngBounds` camera framing, numbered map markers (`D`, `1`, `2`…), full-screen tap-to-place pin selector, immediate `Order` mode preview, clear `Calculate route` / `Start delivery` hierarchy, and `48 dp` up/down icon buttons.
+- **Review screen**: added a top bar (`+` Add client, `Discard`), sticky `"Finish & plan route"` bottom bar (replacing duplicate bottom buttons), 1-tap `"Mark checked"` on OCR-unsure cards, and a full-screen client editor with **Meals** editing (`SheetEdits.setMeals` + unit test) and `48 dp` toggleable flag rows.
+- **Home, Scan, Summary, Settings**: added consistent top bars (`Settings` gear and per-sheet delete on Home; delete and `SnackbarHost` copy feedback on Summary; inline range hints, sticky `"Save settings"` bar, and unsaved-changes Back prompt on Settings; scan tips on Scan) plus heading/state TalkBack semantics.
+- **Checks**: 59 parser tests pass (`0` failed, `0` skipped); `installDebug` and `assembleRelease` (unsigned, `lintVitalRelease`) pass with zero warnings; light and dark modes verified on `RMX3363` with no crashes in `logcat`.
+
 ## Plan fixes
 - Depot: the stored address was garbled by an earlier test entry. It has been cleared, so the Plan and Settings fields are empty. Enter the real depot address in Settings or on the Plan screen. No address was guessed.
 - Order and Route-ends chips now wrap onto a second line (FlowRow). All four order options, including Custom, are visible on a phone.

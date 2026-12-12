@@ -1,18 +1,30 @@
 package nz.volunteer.mowroute.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,12 +33,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import nz.volunteer.mowroute.BuildConfig
+import nz.volunteer.mowroute.R
 import nz.volunteer.mowroute.data.AppSettings
 import nz.volunteer.mowroute.data.DepotStore
 import nz.volunteer.mowroute.data.SheetRepository
@@ -39,121 +58,205 @@ fun SettingsScreen(onBack: () -> Unit) {
     val depot = remember { DepotStore(context) }
     val repository = remember { SheetRepository.get(context) }
     val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
 
-    var depotText by remember { mutableStateOf(depot.load()) }
-    var welfare by remember { mutableStateOf(settings.welfareNumber) }
-    var meal by remember { mutableStateOf(settings.mealWarningMinutes.toString()) }
-    var retention by remember { mutableStateOf(settings.retentionDays.toString()) }
-    var limit by remember { mutableStateOf(settings.dailyGoogleLimit.toString()) }
-    var message by remember { mutableStateOf<String?>(null) }
+    var savedDepot by remember { mutableStateOf(depot.load()) }
+    var savedWelfare by remember { mutableStateOf(settings.welfareNumber) }
+    var savedMeal by remember { mutableStateOf(settings.mealWarningMinutes.toString()) }
+    var savedRetention by remember { mutableStateOf(settings.retentionDays.toString()) }
+    var savedLimit by remember { mutableStateOf(settings.dailyGoogleLimit.toString()) }
+
+    var depotText by remember { mutableStateOf(savedDepot) }
+    var welfare by remember { mutableStateOf(savedWelfare) }
+    var meal by remember { mutableStateOf(savedMeal) }
+    var retention by remember { mutableStateOf(savedRetention) }
+    var limit by remember { mutableStateOf(savedLimit) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDiscard by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium)
+    val dirty = depotText != savedDepot ||
+        welfare != savedWelfare ||
+        meal != savedMeal ||
+        retention != savedRetention ||
+        limit != savedLimit
 
-        Text("Depot", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Where the route starts and ends. Google receives this address for routing. Nothing else is sent.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        OutlinedTextField(
-            value = depotText,
-            onValueChange = { depotText = it },
-            label = { Text("Depot address") },
-            modifier = Modifier.fillMaxWidth(),
-        )
+    fun attemptBack() {
+        if (dirty) confirmDiscard = true else onBack()
+    }
 
-        Text("Delivery", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(
-            value = welfare,
-            onValueChange = { welfare = it },
-            label = { Text("Welfare line number") },
-            supportingText = { Text("Opened in the dialler when you tap Welfare line. Confirm with your coordinator.") },
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Phone),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = meal,
-            onValueChange = { meal = it.filter(Char::isDigit).take(3) },
-            label = { Text("Meal warning (minutes)") },
-            supportingText = { Text("Shows a warning once a meal has been out this long (15 to 240).") },
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-        )
+    fun save(): Boolean {
+        val mealValue = meal.toLongOrNull()
+        val retentionValue = retention.toLongOrNull()
+        val limitValue = limit.toIntOrNull()
+        val phone = welfare.trim()
+        val err = when {
+            phone.length < 6 || !phone.all { it.isDigit() || it == '+' || it == ' ' } ->
+                "Welfare line number needs at least 6 digits."
+            mealValue == null || mealValue !in AppSettings.MEAL_RANGE ->
+                "Meal warning must be between 15 and 240 minutes."
+            retentionValue == null || retentionValue !in AppSettings.RETENTION_RANGE ->
+                "Keep sheets for must be between 1 and 365 days."
+            limitValue == null || limitValue !in AppSettings.LIMIT_RANGE ->
+                "Google requests per day must be between 20 and 2000."
+            else -> null
+        }
+        if (err != null) {
+            errorMessage = err
+            return false
+        }
+        depot.save(depotText)
+        settings.welfareNumber = phone
+        settings.mealWarningMinutes = mealValue!!
+        settings.retentionDays = retentionValue!!
+        settings.dailyGoogleLimit = limitValue!!
+        savedDepot = depot.load()
+        savedWelfare = settings.welfareNumber
+        savedMeal = settings.mealWarningMinutes.toString()
+        savedRetention = settings.retentionDays.toString()
+        savedLimit = settings.dailyGoogleLimit.toString()
+        depotText = savedDepot
+        welfare = savedWelfare
+        meal = savedMeal
+        retention = savedRetention
+        limit = savedLimit
+        errorMessage = null
+        scope.launch { snackbar.showSnackbar("Settings saved.") }
+        return true
+    }
 
-        Text("Storage and cost", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(
-            value = retention,
-            onValueChange = { retention = it.filter(Char::isDigit).take(3) },
-            label = { Text("Keep sheets for (days)") },
-            supportingText = { Text("Sheets not changed for this long are deleted, including unfinished ones (1 to 365).") },
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = limit,
-            onValueChange = { limit = it.filter(Char::isDigit).take(4) },
-            label = { Text("Google requests per day") },
-            supportingText = { Text("A guard against runaway loops. Set a budget alert in Google Cloud too (20 to 2000).") },
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-        )
+    BackHandler(enabled = dirty) { confirmDiscard = true }
 
-        Button(
-            onClick = {
-                val mealValue = meal.toLongOrNull()
-                val retentionValue = retention.toLongOrNull()
-                val limitValue = limit.toIntOrNull()
-                val phone = welfare.trim()
-                message = when {
-                    phone.length < 6 || !phone.all { it.isDigit() || it == '+' || it == ' ' } ->
-                        "Welfare line number needs at least 6 digits."
-                    mealValue == null || mealValue !in AppSettings.MEAL_RANGE ->
-                        "Meal warning must be between 15 and 240 minutes."
-                    retentionValue == null || retentionValue !in AppSettings.RETENTION_RANGE ->
-                        "Keep sheets for must be between 1 and 365 days."
-                    limitValue == null || limitValue !in AppSettings.LIMIT_RANGE ->
-                        "Google requests per day must be between 20 and 2000."
-                    else -> {
-                        depot.save(depotText)
-                        settings.welfareNumber = phone
-                        settings.mealWarningMinutes = mealValue
-                        settings.retentionDays = retentionValue
-                        settings.dailyGoogleLimit = limitValue
-                        "Saved."
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            Surface(tonalElevation = 2.dp) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(
+                        onClick = { attemptBack() },
+                        modifier = Modifier.size(48.dp).semantics { contentDescription = "Back" },
+                    ) {
+                        Icon(painter = painterResource(R.drawable.ic_arrow_back), contentDescription = null)
+                    }
+                    Text(
+                        "Settings",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
+            }
+        },
+        bottomBar = {
+            Surface(tonalElevation = 4.dp, shadowElevation = 8.dp) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    errorMessage?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    }
+                    Button(
+                        onClick = { save() },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) {
+                        Text(
+                            if (dirty) "Save changes" else "Save settings",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
-            },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-        ) { Text("Save settings", style = MaterialTheme.typography.titleMedium) }
+            }
+        },
+    ) { inner ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(inner)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text("Depot", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Where the route starts and ends. Google receives this address for routing. Nothing else is sent.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedTextField(
+                value = depotText,
+                onValueChange = { depotText = it },
+                label = { Text("Depot address") },
+                modifier = Modifier.fillMaxWidth(),
+            )
 
-        message?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+            Text("Delivery", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(
+                value = welfare,
+                onValueChange = { welfare = it },
+                label = { Text("Welfare line number") },
+                supportingText = { Text("Opened in the dialler when you tap Welfare. Confirm with your coordinator.") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            val mealValid = meal.toLongOrNull()?.let { it in AppSettings.MEAL_RANGE } == true
+            OutlinedTextField(
+                value = meal,
+                onValueChange = { meal = it.filter(Char::isDigit).take(3) },
+                label = { Text("Meal warning (minutes)") },
+                isError = meal.isNotEmpty() && !mealValid,
+                supportingText = { Text("Shows a warning once a meal has been out this long (15 to 240).") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
 
-        Text("Stored sheets", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Deletes every sheet, open or finished, with its clients and delivery record. This cannot be undone.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        OutlinedButton(
-            onClick = { confirmDelete = true },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-        ) { Text("Delete all stored sheets") }
+            Text("Storage and cost", style = MaterialTheme.typography.titleMedium)
+            val retentionValid = retention.toLongOrNull()?.let { it in AppSettings.RETENTION_RANGE } == true
+            OutlinedTextField(
+                value = retention,
+                onValueChange = { retention = it.filter(Char::isDigit).take(3) },
+                label = { Text("Keep sheets for (days)") },
+                isError = retention.isNotEmpty() && !retentionValid,
+                supportingText = { Text("Sheets not changed for this long are deleted, including unfinished ones (1 to 365).") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            val limitValid = limit.toIntOrNull()?.let { it in AppSettings.LIMIT_RANGE } == true
+            OutlinedTextField(
+                value = limit,
+                onValueChange = { limit = it.filter(Char::isDigit).take(4) },
+                label = { Text("Google requests per day") },
+                isError = limit.isNotEmpty() && !limitValid,
+                supportingText = { Text("A guard against runaway loops. Set a budget alert in Google Cloud too (20 to 2000).") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
 
-        Text("About", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "MOW Route ${BuildConfig.VERSION_NAME}. Unofficial personal volunteer tool. Not a Red Cross app. " +
-                "Client data stays on this phone.",
-            style = MaterialTheme.typography.bodySmall,
-        )
+            Text("Stored sheets", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Deletes every sheet, open or finished, with its clients and delivery record. This cannot be undone.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedButton(
+                onClick = { confirmDelete = true },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            ) { Text("Delete all stored sheets", color = MaterialTheme.colorScheme.error) }
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onBack) { Text("Back") }
+            Text("About", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "MOW Route ${BuildConfig.VERSION_NAME}. Unofficial personal volunteer tool. Not a Red Cross app. " +
+                    "Client data stays on this phone.",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 
@@ -167,11 +270,31 @@ fun SettingsScreen(onBack: () -> Unit) {
                     confirmDelete = false
                     scope.launch {
                         val removed = repository.deleteAllRuns()
-                        message = "Deleted $removed sheet(s)."
+                        snackbar.showSnackbar("Deleted $removed sheet(s).")
                     }
                 }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text("Unsaved changes") },
+            text = { Text("Save your settings changes before leaving?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDiscard = false
+                    if (save()) onBack()
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { confirmDiscard = false; onBack() }) { Text("Discard") }
+                    TextButton(onClick = { confirmDiscard = false }) { Text("Stay") }
+                }
+            },
         )
     }
 }

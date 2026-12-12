@@ -128,6 +128,24 @@ class SheetEditsTest {
     }
 
     @Test
+    fun mealsCanBeEditedAndInvalidCodesRejected() {
+        val edited = SheetEdits.setMeals(synthetic(), "1111", listOf("mn 2 std", "DS 1 SDS"))
+        val client = edited.clients.single { it.id == "1111" }
+        assertEquals(
+            listOf(
+                MealLine(MealCategory.MN, 2, MealType.STD),
+                MealLine(MealCategory.DS, 1, MealType.SDS),
+            ),
+            client.meals,
+        )
+        assertTrue(client.mealErrors.isEmpty())
+
+        assertThrows(IllegalArgumentException::class.java) {
+            SheetEdits.setMeals(synthetic(), "1111", listOf("INVALID"))
+        }
+    }
+
+    @Test
     fun addClientRequiresNewIdNameAndAddress() {
         val draft = SheetEdits.addClient(synthetic(), "4444", "BLACK Ann", "5 New Road Testville")
         assertEquals(4, draft.clients.size)

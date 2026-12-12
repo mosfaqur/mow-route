@@ -11,19 +11,34 @@ import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,28 +49,38 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.util.Locale
 import kotlinx.coroutines.delay
+import nz.volunteer.mowroute.R
+import nz.volunteer.mowroute.data.AppSettings
 import nz.volunteer.mowroute.data.LocationEntity
 import nz.volunteer.mowroute.data.RouteStop
-import nz.volunteer.mowroute.data.AppSettings
 import nz.volunteer.mowroute.delivery.DeliveryService
 import nz.volunteer.mowroute.parser.delivery.DeliveryOutcome
 import nz.volunteer.mowroute.parser.delivery.DeliveryRules
 import nz.volunteer.mowroute.parser.sheet.Client
 import nz.volunteer.mowroute.parser.sheet.Flag
+import nz.volunteer.mowroute.ui.theme.MowTheme
 
 @Composable
 fun DeliveryScreen(
+    onBack: () -> Unit,
     onFinished: () -> Unit,
     vm: DeliveryViewModel = viewModel(),
 ) {
@@ -93,7 +118,7 @@ fun DeliveryScreen(
     val speaker = remember { arrayOfNulls<TextToSpeech>(1) }
     DisposableEffect(Unit) {
         val engine = TextToSpeech(context) { status ->
-            if (status == TextToSpeech.SUCCESS) speaker[0]?.language = Locale("en", "NZ")
+            if (status == TextToSpeech.SUCCESS) speaker[0]?.language = Locale.forLanguageTag("en-NZ")
         }
         speaker[0] = engine
         onDispose {
@@ -102,7 +127,7 @@ fun DeliveryScreen(
         }
     }
 
-    // Refreshes the meal timer once a minute while it runs.
+    // Refreshes the meal timer every 30 seconds while it runs.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(ui.mealStartedAt) {
         while (ui.mealStartedAt != null) {
@@ -112,108 +137,110 @@ fun DeliveryScreen(
     }
 
     var confirmFinish by remember { mutableStateOf(false) }
+    var confirmResetMeal by remember { mutableStateOf(false) }
     val done = ui.stops.count { it.key in ui.outcomes }
+    val next = ui.next
 
-    LazyColumn(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Text("Delivery", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                "$done of ${ui.stops.size} stops recorded",
-                style = MaterialTheme.typography.bodyLarge,
+    Scaffold(
+        topBar = {
+            DeliveryTopBar(
+                done = done,
+                total = ui.stops.size,
+                hasLocation = hasLocation,
+                speedMs = ui.speedMs,
+                locked = ui.locked,
+                mealStartedAt = ui.mealStartedAt,
+                now = now,
+                mealWarningMinutes = settings.mealWarningMinutes,
+                canUndo = done > 0,
+                onBack = onBack,
+                onUndo = { vm.undo() },
+                onFinish = { if (next != null) confirmFinish = true else vm.finish(onFinished) },
+                onRequestLocation = { permissions.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)) },
+                onMealTimerClick = {
+                    if (ui.mealStartedAt == null) vm.startMeal() else confirmResetMeal = true
+                },
             )
-        }
-
-        if (!hasLocation) {
-            item {
-                Banner(
-                    text = "Location is needed for the speed lock. Deliveries cannot be recorded until it is allowed.",
-                    action = "Allow location",
-                    onAction = { permissions.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)) },
+        },
+        bottomBar = {
+            if (ui.loaded && next != null) {
+                OutcomeBottomBar(
+                    enabled = !ui.locked,
+                    onOutcome = { vm.record(it) },
                 )
             }
-        }
-        if (hasLocation && ui.locked) {
-            item {
-                Banner(
-                    text = if (ui.speedMs == null) {
-                        "Waiting for GPS. Buttons unlock once the phone has a fix and is below 10 km/h."
-                    } else {
-                        "Moving over 10 km/h. Stop to record the delivery."
-                    },
-                    error = true,
-                )
+        },
+    ) { inner ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(inner)
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            ui.message?.let { message ->
+                item { Banner(text = message, action = "OK", onAction = { vm.dismissMessage() }) }
             }
-        }
-        ui.message?.let { message ->
-            item { Banner(text = message, action = "OK", onAction = { vm.dismissMessage() }) }
-        }
 
-        if (!ui.loaded) {
-            item { Text("Loading…", style = MaterialTheme.typography.bodyLarge) }
-            return@LazyColumn
-        }
+            if (!ui.loaded) {
+                item { Text("Loading…", style = MaterialTheme.typography.bodyLarge) }
+                return@LazyColumn
+            }
 
-        val next = ui.next
-        if (next == null) {
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("All stops recorded", style = MaterialTheme.typography.titleLarge)
-                        Text("Finish the run to see the summary.", style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-        } else {
-            item {
-                CurrentStopCard(
-                    stop = next,
-                    location = ui.locations[next.key],
-                    mealStartedAt = ui.mealStartedAt,
-                    now = now,
-                    onNavigate = { navigateTo(context, next, ui.locations[next.key]) },
-                    onRead = {
-                        val text = DeliveryRules.speakableAddress(next.stop.address?.display ?: next.stop.rawAddress)
-                        speaker[0]?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "stop-address")
-                    },
-                    onCall = { dialWelfare(context, settings.welfareNumber) },
-                    onStartMeal = { vm.startMeal() },
-                    mealWarningMinutes = settings.mealWarningMinutes,
-                )
-            }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutcomeButton("Delivered", !ui.locked, filled = true) { vm.record(DeliveryOutcome.DELIVERED) }
-                    OutcomeButton("No answer", !ui.locked) { vm.record(DeliveryOutcome.NO_ANSWER) }
-                    OutcomeButton("Could not deliver", !ui.locked) { vm.record(DeliveryOutcome.FAILED) }
-                    OutcomeButton("Skip this stop", !ui.locked) { vm.record(DeliveryOutcome.SKIPPED) }
-                }
-            }
-            val upcoming = ui.stops.filter { it.key !in ui.outcomes && it.key != next.key }.take(3)
-            if (upcoming.isNotEmpty()) {
+            if (next == null) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Then", style = MaterialTheme.typography.titleSmall)
-                        upcoming.forEach { stop ->
-                            Text(stop.stop.address?.display ?: stop.stop.rawAddress, style = MaterialTheme.typography.bodyMedium)
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("All stops recorded", style = MaterialTheme.typography.titleLarge)
+                            Text("Finish the run to see the summary.", style = MaterialTheme.typography.bodyMedium)
+                            Button(
+                                onClick = { vm.finish(onFinished) },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                            ) {
+                                Text("Finish run", style = MaterialTheme.typography.titleMedium)
+                            }
                         }
                     }
                 }
-            }
-        }
-
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { vm.undo() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text("Undo last outcome")
+            } else {
+                item {
+                    CurrentStopCard(
+                        stopNumber = done + 1,
+                        totalStops = ui.stops.size,
+                        stop = next,
+                        location = ui.locations[next.key],
+                        onNavigate = { navigateTo(context, next, ui.locations[next.key]) },
+                        onRead = {
+                            val text = DeliveryRules.speakableAddress(next.stop.address?.display ?: next.stop.rawAddress)
+                            speaker[0]?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "stop-address")
+                        },
+                        onCall = { dialWelfare(context, settings.welfareNumber) },
+                    )
                 }
-                Button(
-                    onClick = { if (ui.next != null) confirmFinish = true else vm.finish(onFinished) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                ) { Text("Finish run", style = MaterialTheme.typography.titleMedium) }
+
+                val upcoming = ui.stops.filter { it.key !in ui.outcomes && it.key != next.key }.take(3)
+                if (upcoming.isNotEmpty()) {
+                    item {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                "Up next",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            upcoming.forEachIndexed { idx, stop ->
+                                Text(
+                                    "${done + 2 + idx}. ${stop.stop.address?.display ?: stop.stop.rawAddress}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -229,71 +256,404 @@ fun DeliveryScreen(
             dismissButton = { TextButton(onClick = { confirmFinish = false }) { Text("Keep going") } },
         )
     }
+
+    if (confirmResetMeal) {
+        AlertDialog(
+            onDismissRequest = { confirmResetMeal = false },
+            title = { Text("Meal timer") },
+            text = { Text("Reset or restart the meal timer?") },
+            confirmButton = {
+                TextButton(onClick = { confirmResetMeal = false; vm.startMeal() }) { Text("Restart now") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { confirmResetMeal = false; vm.clearMealTimer() }) { Text("Clear") }
+                    TextButton(onClick = { confirmResetMeal = false }) { Text("Keep") }
+                }
+            },
+        )
+    }
 }
 
 @Composable
-private fun CurrentStopCard(
-    stop: RouteStop,
-    location: LocationEntity?,
+private fun DeliveryTopBar(
+    done: Int,
+    total: Int,
+    hasLocation: Boolean,
+    speedMs: Float?,
+    locked: Boolean,
     mealStartedAt: Long?,
     now: Long,
-    onNavigate: () -> Unit,
-    onRead: () -> Unit,
-    onCall: () -> Unit,
-    onStartMeal: () -> Unit,
     mealWarningMinutes: Long,
+    canUndo: Boolean,
+    onBack: () -> Unit,
+    onUndo: () -> Unit,
+    onFinish: () -> Unit,
+    onRequestLocation: () -> Unit,
+    onMealTimerClick: () -> Unit,
 ) {
-    val clients = stop.stop.clients
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Next stop", style = MaterialTheme.typography.labelLarge)
-            Text(
-                stop.stop.address?.display ?: stop.stop.rawAddress,
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            clients.forEach { client ->
-                Text("${client.id}  ${client.name?.display ?: client.rawName}", style = MaterialTheme.typography.titleMedium)
-                flagChips(client)
-                client.labels.takeIf { it.isNotEmpty() }?.let {
-                    Text("Label: ${it.joinToString(" / ")}", style = MaterialTheme.typography.bodyMedium)
+    val mowColors = MowTheme.colors
+    Surface(tonalElevation = 2.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = "Back to route plan" },
+                ) {
+                    Icon(painter = painterResource(R.drawable.ic_arrow_back), contentDescription = null)
                 }
-                if (client.instructions.isNotBlank()) {
-                    Text(client.instructions, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            Button(
-                onClick = onNavigate,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = "Navigate to next stop" },
-            ) { Text("Navigate", style = MaterialTheme.typography.titleMedium) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onRead, modifier = Modifier.heightIn(min = 48.dp)) { Text("Read address") }
-                OutlinedButton(onClick = onCall, modifier = Modifier.heightIn(min = 48.dp)) { Text("Welfare line") }
-            }
-            if (mealStartedAt == null) {
-                OutlinedButton(onClick = onStartMeal, modifier = Modifier.fillMaxWidth()) { Text("Start meal timer") }
-            } else {
-                val minutes = ((now - mealStartedAt) / 60_000L).toInt()
-                val late = DeliveryRules.isMealLate(mealStartedAt, now, mealWarningMinutes)
                 Text(
-                    if (late) "Meal out $minutes min: over $mealWarningMinutes min, check the meal"
-                    else "Meal out $minutes min",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    "Delivery",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.semantics { heading() },
                 )
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(
+                        "$done/$total",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                if (canUndo) {
+                    TextButton(onClick = onUndo) { Text("Undo") }
+                }
+                TextButton(onClick = onFinish) { Text("Finish") }
             }
-            if (location == null) {
-                Text("No pin for this stop. Navigation will search by address.", style = MaterialTheme.typography.bodySmall)
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val (gpsBg, gpsFg, gpsLabel) = when {
+                    !hasLocation -> Triple(
+                        mowColors.dangerBg,
+                        mowColors.dangerFg,
+                        "Location off · Tap to allow",
+                    )
+                    speedMs == null -> Triple(
+                        mowColors.warningBg,
+                        mowColors.warningFg,
+                        "Waiting for GPS · Locked",
+                    )
+                    locked -> Triple(
+                        mowColors.dangerBg,
+                        mowColors.dangerFg,
+                        "${(speedMs * 3.6).toInt()} km/h · Locked",
+                    )
+                    else -> Triple(
+                        mowColors.successBg,
+                        mowColors.successFg,
+                        "GPS ready (${(speedMs * 3.6).toInt()} km/h)",
+                    )
+                }
+
+                Surface(
+                    color = gpsBg,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 36.dp)
+                        .then(if (!hasLocation) Modifier.clickable(onClick = onRequestLocation) else Modifier)
+                        .semantics(mergeDescendants = true) { contentDescription = "GPS status: $gpsLabel" },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            gpsLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = gpsFg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                val mealLate = mealStartedAt != null && DeliveryRules.isMealLate(mealStartedAt, now, mealWarningMinutes)
+                val mealMinutes = mealStartedAt?.let { ((now - it) / 60_000L).toInt().coerceAtLeast(0) }
+                val mealBg = when {
+                    mealLate -> MaterialTheme.colorScheme.errorContainer
+                    mealStartedAt != null -> MaterialTheme.colorScheme.primaryContainer
+                    else -> MaterialTheme.colorScheme.surfaceVariant
+                }
+                val mealFg = when {
+                    mealLate -> MaterialTheme.colorScheme.onErrorContainer
+                    mealStartedAt != null -> MaterialTheme.colorScheme.onPrimaryContainer
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Surface(
+                    color = mealBg,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .heightIn(min = 36.dp)
+                        .clickable(onClick = onMealTimerClick)
+                        .semantics { contentDescription = if (mealMinutes == null) "Start meal timer" else "Meal timer $mealMinutes minutes" },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_timer),
+                            contentDescription = null,
+                            tint = mealFg,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            when {
+                                mealMinutes == null -> "Meal timer"
+                                mealLate -> "${mealMinutes}m · Late"
+                                else -> "${mealMinutes}m"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = mealFg,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun flagChips(client: Client) {
-    if (client.flags.isEmpty()) return
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        client.flags.sortedBy { it.ordinal }.forEach { flag ->
-            AssistChip(onClick = {}, label = { Text(flagText(flag)) })
+private fun CurrentStopCard(
+    stopNumber: Int,
+    totalStops: Int,
+    stop: RouteStop,
+    location: LocationEntity?,
+    onNavigate: () -> Unit,
+    onRead: () -> Unit,
+    onCall: () -> Unit,
+) {
+    val clients = stop.stop.clients
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                "STOP $stopNumber OF $totalStops",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                stop.stop.address?.display ?: stop.stop.rawAddress,
+                fontSize = 28.sp,
+                lineHeight = 32.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Button(
+                    onClick = onNavigate,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .weight(1.22f)
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = "Navigate to next stop" },
+                ) {
+                    Icon(painterResource(R.drawable.ic_navigation), contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Navigate", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                OutlinedButton(
+                    onClick = onRead,
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = "Read address aloud" },
+                ) {
+                    Icon(painterResource(R.drawable.ic_volume_up), contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Speak", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                OutlinedButton(
+                    onClick = onCall,
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .weight(1.05f)
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = "Call welfare line" },
+                ) {
+                    Icon(painterResource(R.drawable.ic_phone), contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Welfare", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+
+            if (location == null) {
+                Text(
+                    "No pin for this stop. Navigation will search by address.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            clients.forEachIndexed { index, client ->
+                HorizontalDivider()
+                ClientStopSection(client)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ClientStopSection(client: Client) {
+    val mowColors = MowTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            "${client.id}  ${client.name?.display ?: client.rawName}",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+
+        if (client.meals.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                client.meals.forEach { meal ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Text(
+                            "${meal.category} ${meal.quantity} ${meal.type}",
+                            fontSize = 24.sp,
+                            lineHeight = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (client.flags.isNotEmpty() || client.labels.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                client.flags.sortedBy { it.ordinal }.forEach { flag ->
+                    val (bg, fg) = when (flag) {
+                        Flag.CAUTION -> mowColors.dangerBg to mowColors.dangerFg
+                        Flag.DOG -> mowColors.warningBg to mowColors.warningFg
+                        Flag.HEARING_OR_SIGHT, Flag.TEMPORARY_ADDRESS ->
+                            mowColors.infoBg to mowColors.infoFg
+                    }
+                    Surface(color = bg, shape = RoundedCornerShape(8.dp)) {
+                        Text(
+                            flagText(flag),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = fg,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                client.labels.forEach { label ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (client.instructions.isNotBlank()) {
+            Text(
+                client.instructions,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+@Composable
+private fun OutcomeBottomBar(
+    enabled: Boolean,
+    onOutcome: (DeliveryOutcome) -> Unit,
+) {
+    Surface(tonalElevation = 4.dp, shadowElevation = 8.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(
+                onClick = { onOutcome(DeliveryOutcome.DELIVERED) },
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+            ) {
+                Text("Delivered", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val secondaryPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+                OutlinedButton(
+                    onClick = { onOutcome(DeliveryOutcome.NO_ANSWER) },
+                    enabled = enabled,
+                    contentPadding = secondaryPadding,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) {
+                    Text("No answer", style = MaterialTheme.typography.labelLarge, maxLines = 2, textAlign = TextAlign.Center)
+                }
+                OutlinedButton(
+                    onClick = { onOutcome(DeliveryOutcome.FAILED) },
+                    enabled = enabled,
+                    contentPadding = secondaryPadding,
+                    modifier = Modifier.weight(1.1f).heightIn(min = 48.dp),
+                ) {
+                    Text("Can't deliver", style = MaterialTheme.typography.labelLarge, maxLines = 2, textAlign = TextAlign.Center)
+                }
+                OutlinedButton(
+                    onClick = { onOutcome(DeliveryOutcome.SKIPPED) },
+                    enabled = enabled,
+                    contentPadding = secondaryPadding,
+                    modifier = Modifier.weight(0.75f).heightIn(min = 48.dp),
+                ) {
+                    Text("Skip", style = MaterialTheme.typography.labelLarge, maxLines = 2, textAlign = TextAlign.Center)
+                }
+            }
         }
     }
 }
@@ -303,16 +663,6 @@ private fun flagText(flag: Flag): String = when (flag) {
     Flag.CAUTION -> "Caution"
     Flag.HEARING_OR_SIGHT -> "Hearing / sight"
     Flag.TEMPORARY_ADDRESS -> "Temporary address"
-}
-
-@Composable
-private fun OutcomeButton(label: String, enabled: Boolean, filled: Boolean = false, onClick: () -> Unit) {
-    val modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-    if (filled) {
-        Button(onClick = onClick, enabled = enabled, modifier = modifier) { Text(label, style = MaterialTheme.typography.titleMedium) }
-    } else {
-        OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier) { Text(label, style = MaterialTheme.typography.titleMedium) }
-    }
 }
 
 @Composable

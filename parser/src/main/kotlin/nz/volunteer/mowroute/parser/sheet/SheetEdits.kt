@@ -32,6 +32,17 @@ object SheetEdits {
     fun setLabels(draft: SheetDraft, clientId: String, lines: List<String>): SheetDraft =
         updateClient(draft, clientId) { it.copy(labels = lines.map { line -> line.trim() }.filter { line -> line.isNotEmpty() }) }
 
+    fun setMeals(draft: SheetDraft, clientId: String, lines: List<String>): SheetDraft {
+        val parsed = lines
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .map { raw ->
+                MealCodes.parse(raw)
+                    ?: throw IllegalArgumentException("Could not read meal \"$raw\". Use e.g. MN 1 STD or DS 1 SDS.")
+            }
+        return updateClient(draft, clientId) { it.copy(meals = parsed, mealErrors = emptyList()) }
+    }
+
     fun setFlag(draft: SheetDraft, clientId: String, flag: Flag, on: Boolean): SheetDraft =
         updateClient(draft, clientId) { c -> c.copy(flags = if (on) c.flags + flag else c.flags - flag) }
 

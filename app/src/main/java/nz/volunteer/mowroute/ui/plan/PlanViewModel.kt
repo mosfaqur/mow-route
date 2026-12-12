@@ -193,7 +193,18 @@ class PlanViewModel(
     // Order and mode
 
     fun setMode(mode: OrderMode) {
-        _state.update { it.copy(mode = mode) }
+        val current = _state.value
+        val draft = current.draft
+        val previewOrder = when {
+            draft == null -> current.order
+            mode == OrderMode.SHEET -> stopKeys(draft)
+            mode == OrderMode.MY_USUAL -> orderFor(OrderMode.MY_USUAL, current.order, current.locations)
+            else -> current.order
+        }
+        val orderChanged = previewOrder != current.order
+        val modeChanged = current.plan != null && current.plan.mode != mode
+        _state.update { it.copy(mode = mode, order = previewOrder) }
+        if (orderChanged || modeChanged) markStale()
     }
 
     fun setEnd(option: EndOption) {

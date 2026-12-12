@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import nz.volunteer.mowroute.ui.nav.AppNav
 import nz.volunteer.mowroute.ui.theme.MOWRouteTheme
 
@@ -13,6 +14,7 @@ internal const val LOG_TAG = "MOWRoute"
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         Log.i(LOG_TAG, "MainActivity created")
         setContent {
             MOWRouteTheme {

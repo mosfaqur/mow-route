@@ -1,6 +1,7 @@
 package nz.volunteer.mowroute.ui.delivery
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -45,8 +46,10 @@ class DeliveryViewModel(
     val runId: Long = checkNotNull(savedStateHandle["runId"]) { "runId is required" }
 
     private val repository = SheetRepository.get(application)
+    private val mealTimerPrefs = application.getSharedPreferences("delivery_meal_timers", Context.MODE_PRIVATE)
+    private val mealTimerKey = "run_$runId"
 
-    private val _state = MutableStateFlow(DeliveryUiState())
+    private val _state = MutableStateFlow(DeliveryUiState(mealStartedAt = loadMealStartedAt()))
     val state: StateFlow<DeliveryUiState> = _state.asStateFlow()
 
     init {
@@ -73,7 +76,7 @@ class DeliveryViewModel(
         }
         viewModelScope.launch {
             repository.recordOutcome(runId, next.key, outcome, System.currentTimeMillis())
-            _state.update { it.copy(mealStartedAt = null, message = null) }
+            _state.update { it.copy(message = null) }
         }
     }
 
@@ -87,7 +90,14 @@ class DeliveryViewModel(
     }
 
     fun startMeal() {
-        _state.update { it.copy(mealStartedAt = System.currentTimeMillis()) }
+        val started = System.currentTimeMillis()
+        mealTimerPrefs.edit().putLong(mealTimerKey, started).apply()
+        _state.update { it.copy(mealStartedAt = started) }
+    }
+
+    fun clearMealTimer() {
+        mealTimerPrefs.edit().remove(mealTimerKey).apply()
+        _state.update { it.copy(mealStartedAt = null) }
     }
 
     fun dismissMessage() {
@@ -97,9 +107,13 @@ class DeliveryViewModel(
     /** Ends tracking and marks the run done. The summary is then available from the run. */
     fun finish(onDone: () -> Unit) {
         DeliveryService.stop(getApplication())
+        mealTimerPrefs.edit().remove(mealTimerKey).apply()
         viewModelScope.launch {
             repository.markDone(runId, System.currentTimeMillis())
             onDone()
         }
     }
+
+    private fun loadMealStartedAt(): Long? =
+        if (mealTimerPrefs.contains(mealTimerKey)) mealTimerPrefs.getLong(mealTimerKey, 0L).takeIf { it > 0L } else null
 }
