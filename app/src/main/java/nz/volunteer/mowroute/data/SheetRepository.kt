@@ -51,12 +51,22 @@ class SheetRepository private constructor(private val dao: SheetDao) {
         dao.updateRun(run.copy(status = RunEntity.STATUS_DONE, updatedAt = now))
     }
 
+    /** Sheets, open or finished, shown on Home, newest first. */
+    fun observeRecentRuns(limit: Int = 20): Flow<List<RecentRun>> = dao.observeRecentRuns(limit)
+
     /**
-     * Deletes finished runs that were last changed before [cutoff]. Client data does not outlive the retention
-     * period. Returns how many runs were removed.
+     * Deletes sheets last changed before [cutoff], open or finished. Client data does not outlive the retention
+     * period. Returns how many sheets were removed.
      */
-    suspend fun purgeFinishedRunsBefore(cutoff: Long): Int {
-        val ids = dao.finishedRunIdsBefore(RunEntity.STATUS_DONE, cutoff)
+    suspend fun purgeRunsBefore(cutoff: Long): Int {
+        val ids = dao.runIdsUpdatedBefore(cutoff)
+        ids.forEach { discard(it) }
+        return ids.size
+    }
+
+    /** Deletes every stored sheet now. Used by Settings. */
+    suspend fun deleteAllRuns(): Int {
+        val ids = dao.allRunIds()
         ids.forEach { discard(it) }
         return ids.size
     }

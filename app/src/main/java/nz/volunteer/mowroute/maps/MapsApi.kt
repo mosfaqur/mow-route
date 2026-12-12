@@ -44,22 +44,22 @@ class MapsApiException(val httpStatus: Int, val reason: String) :
  * Counts Google requests per day on this phone and refuses more than [limit]. A guard against a runaway
  * loop running up a bill; the Cloud console budget alert is the real backstop.
  */
-class DailyRequestBudget(context: Context, private val limit: Int = DEFAULT_DAILY_LIMIT) {
+class DailyRequestBudget(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("maps_budget", Context.MODE_PRIVATE)
+    private val settings = nz.volunteer.mowroute.data.AppSettings(context)
 
     /** Returns true and counts the request, or false when today's budget is used up. */
     @Synchronized
     fun tryTake(today: String = LocalDate.now().toString()): Boolean {
         val day = prefs.getString(KEY_DAY, null)
         var count = if (day == today) prefs.getInt(KEY_COUNT, 0) else 0
-        if (count >= limit) return false
+        if (count >= settings.dailyGoogleLimit) return false
         count++
         prefs.edit().putString(KEY_DAY, today).putInt(KEY_COUNT, count).apply()
         return true
     }
 
     companion object {
-        const val DEFAULT_DAILY_LIMIT = 300
         private const val KEY_DAY = "day"
         private const val KEY_COUNT = "count"
     }

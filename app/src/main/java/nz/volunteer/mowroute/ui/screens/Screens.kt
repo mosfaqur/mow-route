@@ -1,12 +1,19 @@
 package nz.volunteer.mowroute.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -16,77 +23,117 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import nz.volunteer.mowroute.BuildConfig
+import nz.volunteer.mowroute.data.RecentRun
+import nz.volunteer.mowroute.data.RunEntity
 
 private val BigButtonModifier = Modifier
     .fillMaxWidth()
     .heightIn(min = 64.dp)
 
+private val changedFormat = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.ENGLISH)
+
 @Composable
 fun HomeScreen(
-    openRunId: Long?,
-    onResume: (Long) -> Unit,
+    sheets: List<RecentRun>,
+    onOpenSheet: (RunEntity) -> Unit,
     onScan: () -> Unit,
     onLoadTestImages: () -> Unit,
     onSettings: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("MOW Route", style = MaterialTheme.typography.displaySmall)
-        Text(
-            "Unofficial personal volunteer tool. Not a Red Cross app.",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        openRunId?.let { id ->
-            Button(
-                onClick = { onResume(id) },
-                modifier = BigButtonModifier.semantics { contentDescription = "Resume sheet review" },
-            ) {
-                Text("Resume sheet review", style = MaterialTheme.typography.titleLarge)
-            }
+        item {
+            Text("MOW Route", style = MaterialTheme.typography.displaySmall)
+            Text(
+                "Unofficial personal volunteer tool. Not a Red Cross app.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(4.dp))
         }
-        Button(
-            onClick = onScan,
-            modifier = BigButtonModifier.semantics { contentDescription = "Scan delivery sheet" },
-        ) {
-            Text("Scan delivery sheet", style = MaterialTheme.typography.titleLarge)
+        item {
+            Button(
+                onClick = onScan,
+                modifier = BigButtonModifier.semantics { contentDescription = "Scan delivery sheet" },
+            ) {
+                Text("Scan delivery sheet", style = MaterialTheme.typography.titleLarge)
+            }
         }
         if (BuildConfig.DEBUG) {
-            OutlinedButton(
-                onClick = onLoadTestImages,
-                modifier = BigButtonModifier.semantics { contentDescription = "Load test images" },
-            ) {
-                Text("Load test images (debug)", style = MaterialTheme.typography.titleLarge)
+            item {
+                OutlinedButton(
+                    onClick = onLoadTestImages,
+                    modifier = BigButtonModifier.semantics { contentDescription = "Load test images" },
+                ) {
+                    Text("Load test images (debug)", style = MaterialTheme.typography.titleMedium)
+                }
             }
         }
-        OutlinedButton(
-            onClick = onSettings,
-            modifier = BigButtonModifier.semantics { contentDescription = "Open settings" },
-        ) {
-            Text("Settings", style = MaterialTheme.typography.titleLarge)
+
+        item {
+            Spacer(Modifier.height(8.dp))
+            Text("Sheets on this phone", style = MaterialTheme.typography.titleMedium)
+        }
+        if (sheets.isEmpty()) {
+            item {
+                Text(
+                    "No sheets yet. Scan a delivery sheet to start.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        items(sheets, key = { it.run.id }) { recent ->
+            SheetRow(recent, onClick = { onOpenSheet(recent.run) })
+        }
+
+        item {
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onSettings,
+                modifier = BigButtonModifier.semantics { contentDescription = "Open settings" },
+            ) {
+                Text("Settings", style = MaterialTheme.typography.titleMedium)
+            }
         }
     }
 }
 
 @Composable
-fun PlaceholderScreen(title: String, body: String, onBack: () -> Unit) {
-    Column(
+private fun SheetRow(recent: RecentRun, onClick: () -> Unit) {
+    val run = recent.run
+    val open = run.status == RunEntity.STATUS_OPEN
+    val zone = ZoneId.systemDefault()
+    val scanned = changedFormat.format(Instant.ofEpochMilli(run.createdAt).atZone(zone))
+    val changed = changedFormat.format(Instant.ofEpochMilli(run.updatedAt).atZone(zone))
+    Card(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "${run.routeTitle ?: "Sheet"}, ${if (open) "to review" else "finished"}" },
     ) {
-        Text(title, style = MaterialTheme.typography.headlineMedium)
-        Text(body, style = MaterialTheme.typography.bodyLarge)
-        Button(
-            onClick = onBack,
-            modifier = BigButtonModifier.semantics { contentDescription = "Back" },
-        ) {
-            Text("Back", style = MaterialTheme.typography.titleLarge)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(run.routeTitle ?: "Untitled sheet", style = MaterialTheme.typography.titleMedium)
+            Text(
+                buildString {
+                    append(if (open) "To review" else "Finished")
+                    append(" · ${recent.stopCount} stop${if (recent.stopCount == 1) "" else "s"}")
+                    run.sheetDate?.let { append(" · sheet $it") }
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (open) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                "Scanned $scanned · last change $changed",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

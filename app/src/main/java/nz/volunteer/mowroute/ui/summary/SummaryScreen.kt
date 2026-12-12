@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -96,6 +98,14 @@ class SummaryViewModel(
     fun markCopied() {
         _state.update { it.copy(copied = true) }
     }
+
+    /** Deletes this sheet and everything it holds, then leaves. */
+    fun deleteSheet(onDone: () -> Unit) {
+        viewModelScope.launch {
+            repository.discard(runId)
+            onDone()
+        }
+    }
 }
 
 @Composable
@@ -105,6 +115,7 @@ fun SummaryScreen(
 ) {
     val ui by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var confirmDelete by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -154,7 +165,25 @@ fun SummaryScreen(
                 Button(onClick = onHome, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                     Text("Back to home", style = MaterialTheme.typography.titleMedium)
                 }
+                TextButton(
+                    onClick = { confirmDelete = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Delete this sheet", color = MaterialTheme.colorScheme.error) }
             }
         }
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete this sheet?") },
+            text = { Text("The sheet, its clients and its delivery record will be removed from this phone.") },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; vm.deleteSheet(onHome) }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
     }
 }

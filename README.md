@@ -18,14 +18,14 @@ An unofficial, personal Android tool for a Meals on Wheels delivery volunteer. I
 - Only address strings (and the coordinates that come back) go to Google, for the Places and Routes calls. The depot address is sent the same way. Nothing else leaves the phone.
 - No analytics, crash-reporting, or advertising SDKs.
 - `android:allowBackup="false"`, and the data extraction rules exclude everything from cloud backup and device transfer.
-- Finished runs, with their client data, are **deleted 30 days** after they are finished (`HomeViewModel.RETENTION_DAYS`).
+- Sheets, open or finished, are **deleted 30 days** after they were last changed. Change this in Settings (1 to 365 days). You can also delete all stored sheets from Settings, or one sheet from its Summary.
 - Release builds never log client data. Debug builds may, behind `BuildConfig.DEBUG`. The debug test-image button and the OCR dumps exist only in debug builds.
 
 ## Cost safety
 
 - Google charges per request. Addresses are cached per address on the phone, so each address is searched once.
 - One Routes call is made per "Calculate route".
-- The app refuses more than **300 Google requests per day** on the phone (`DailyRequestBudget`). That is a guard against a runaway loop, not a budget.
+- The app refuses more than **300 Google requests per day** on the phone by default (`DailyRequestBudget`, changed in Settings, 20 to 2000). That is a guard against a runaway loop, not a budget.
 - Set a budget alert in the Google Cloud console. That is the real backstop.
 
 ## Setup
@@ -83,8 +83,8 @@ The release build is not minified yet. It is about 56 MB, mostly the ML Kit and 
 - **OCR misreads happen.** Two were found in the sample sheet (WILLIEMS for WILLIAMS, and a lost quote in 'Deaf'). Review is where they are corrected.
 - **Routes over 25 stops** are not split. The app falls back to a straight-line order, marked approximate.
 - **Delivery needs GPS.** Outcome buttons stay locked until the phone has a fix and is under 10 km/h.
-- **Welfare number** (`0800720000`) comes from the project plan. Confirm it with the coordinator.
-- **Meal warning** (60 minutes) is an assumption. Confirm the food-safety limit.
+- **Welfare number** defaults to `0800720000` (from the project plan). Set it in Settings, and confirm it with the coordinator.
+- **Meal warning** defaults to 60 minutes, an assumption. Set it in Settings, and confirm the food-safety limit.
 - **No cloud parser.** Parsing is entirely on the phone.
 
 ## Project layout

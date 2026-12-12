@@ -22,8 +22,11 @@ object DeliveryRules {
     fun nextPending(order: List<String>, outcomes: Map<String, DeliveryOutcome>): String? =
         order.firstOrNull { it !in outcomes }
 
-    fun isMealLate(startedAtMillis: Long, nowMillis: Long): Boolean =
-        nowMillis - startedAtMillis > MEAL_WARNING_MINUTES * 60_000L
+    fun isMealLate(
+        startedAtMillis: Long,
+        nowMillis: Long,
+        warningMinutes: Long = MEAL_WARNING_MINUTES,
+    ): Boolean = nowMillis - startedAtMillis > warningMinutes * 60_000L
 
     /**
      * Turns a printed address into words for text-to-speech. "2/192 New Windsor Road" becomes

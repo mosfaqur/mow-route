@@ -9,6 +9,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import nz.volunteer.mowroute.data.RunEntity
 import nz.volunteer.mowroute.ui.home.HomeViewModel
 import nz.volunteer.mowroute.ui.delivery.DeliveryScreen
 import nz.volunteer.mowroute.ui.plan.PlanScreen
@@ -16,7 +17,7 @@ import nz.volunteer.mowroute.ui.review.ReviewScreen
 import nz.volunteer.mowroute.ui.summary.SummaryScreen
 import nz.volunteer.mowroute.ui.scan.ScanScreen
 import nz.volunteer.mowroute.ui.screens.HomeScreen
-import nz.volunteer.mowroute.ui.screens.PlaceholderScreen
+import nz.volunteer.mowroute.ui.settings.SettingsScreen
 
 /** Screen routes. Placeholders are replaced milestone by milestone. */
 object Routes {
@@ -49,10 +50,16 @@ fun AppNav() {
     NavHost(navController = nav, startDestination = Routes.HOME) {
         composable(Routes.HOME) {
             val home: HomeViewModel = viewModel()
-            val openRunId by home.openRunId.collectAsStateWithLifecycle()
+            val sheets by home.sheets.collectAsStateWithLifecycle()
             HomeScreen(
-                openRunId = openRunId,
-                onResume = { nav.navigate(Routes.review(it)) },
+                sheets = sheets,
+                onOpenSheet = { run ->
+                    if (run.status == RunEntity.STATUS_OPEN) {
+                        nav.navigate(Routes.review(run.id))
+                    } else {
+                        nav.navigate(Routes.summary(run.id))
+                    }
+                },
                 onScan = { nav.navigate(Routes.scan()) },
                 onLoadTestImages = { nav.navigate(Routes.scan(withTestImages = true)) },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
@@ -112,7 +119,7 @@ fun AppNav() {
             SummaryScreen(onHome = { nav.popBackStack(Routes.HOME, inclusive = false) })
         }
         composable(Routes.SETTINGS) {
-            PlaceholderScreen("Settings", "Settings arrive in a later milestone.") { nav.popBackStack() }
+            SettingsScreen(onBack = { nav.popBackStack() })
         }
     }
 }

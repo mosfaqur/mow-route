@@ -23,6 +23,15 @@
 - Network reachable: dl.google.com, services.gradle.org, maven.google.com.
 - `secrets.properties` present with one `MAPS_API_KEY=` line (not opened).
 
+## UX round after milestone 7
+- Cause of "last scan gone": Home only offered the newest open sheet. After "Finish review" or delivery a sheet disappeared with no way back, and older open sheets were unreachable (and never purged). Home now lists every stored sheet (open and finished) with stop count, sheet date and scan time. Open ones go to Review; finished ones go to the Summary.
+- Settings is real now: depot address, welfare number, meal warning (15 to 240 min), keep-sheets days (1 to 365), daily Google request cap (20 to 2000), delete all stored sheets, version and privacy note. Delivery and the request budget read these values.
+- Retention applies to unfinished sheets too (they were never purged before).
+- Summary has "Delete this sheet" (with confirmation).
+- Review: totals collapse to one line when they match ("Details" opens them); mismatches open automatically.
+- Checks: 58 parser tests pass; release build succeeds (unsigned). On the phone: Home list shows persisted sheets, Settings renders, the review opens from the list and the totals card is collapsed. Not exercised on the phone: meal-warning validation (typing in the field was not completed), Save, delete-all and delete-sheet.
+- Found, not fixed: the saved depot address is garbled (from an earlier test entry). Fix it in Settings > Depot address. Review keeps "Plan route" and "Finish review" at the bottom of a long list; a sticky bottom bar would be better. Screens rely on the system Back gesture; there is no top bar with a Back button.
+
 ## Milestone 7 – what's in place
 - Privacy audit: every log call checked. Client data is logged only behind `BuildConfig.DEBUG`, or never. Debug-only screens and OCR dumps are guarded. Merged release manifest: `allowBackup="false"`, data extraction rules exclude everything from cloud backup and device transfer, no analytics, crash or ad SDKs, and the Maps key appears only as the SDK meta-data entry.
 - Retention: finished runs are deleted 30 days after they were finished (`HomeViewModel.RETENTION_DAYS`). Discard and purge now delete deliveries, stops and the run explicitly, not via foreign-key cascade (`SheetDao.deleteRunCompletely`).

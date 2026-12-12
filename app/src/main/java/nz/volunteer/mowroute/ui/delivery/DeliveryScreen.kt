@@ -47,17 +47,12 @@ import java.util.Locale
 import kotlinx.coroutines.delay
 import nz.volunteer.mowroute.data.LocationEntity
 import nz.volunteer.mowroute.data.RouteStop
+import nz.volunteer.mowroute.data.AppSettings
 import nz.volunteer.mowroute.delivery.DeliveryService
 import nz.volunteer.mowroute.parser.delivery.DeliveryOutcome
 import nz.volunteer.mowroute.parser.delivery.DeliveryRules
 import nz.volunteer.mowroute.parser.sheet.Client
 import nz.volunteer.mowroute.parser.sheet.Flag
-
-/**
- * Welfare line for the Call button. This number was given in the project brief; confirm it with the
- * coordinator before relying on it. Nothing is dialled automatically: the button opens the dialler.
- */
-private const val WELFARE_NUMBER = "0800720000"
 
 @Composable
 fun DeliveryScreen(
@@ -67,6 +62,7 @@ fun DeliveryScreen(
     val ui by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val view = LocalView.current
+    val settings = remember { AppSettings(context) }
 
     var hasLocation by remember { mutableStateOf(hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)) }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
@@ -183,8 +179,9 @@ fun DeliveryScreen(
                         val text = DeliveryRules.speakableAddress(next.stop.address?.display ?: next.stop.rawAddress)
                         speaker[0]?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "stop-address")
                     },
-                    onCall = { dialWelfare(context) },
+                    onCall = { dialWelfare(context, settings.welfareNumber) },
                     onStartMeal = { vm.startMeal() },
+                    mealWarningMinutes = settings.mealWarningMinutes,
                 )
             }
             item {
@@ -244,6 +241,7 @@ private fun CurrentStopCard(
     onRead: () -> Unit,
     onCall: () -> Unit,
     onStartMeal: () -> Unit,
+    mealWarningMinutes: Long,
 ) {
     val clients = stop.stop.clients
     Card(Modifier.fillMaxWidth()) {
@@ -275,9 +273,9 @@ private fun CurrentStopCard(
                 OutlinedButton(onClick = onStartMeal, modifier = Modifier.fillMaxWidth()) { Text("Start meal timer") }
             } else {
                 val minutes = ((now - mealStartedAt) / 60_000L).toInt()
-                val late = DeliveryRules.isMealLate(mealStartedAt, now)
+                val late = DeliveryRules.isMealLate(mealStartedAt, now, mealWarningMinutes)
                 Text(
-                    if (late) "Meal out $minutes min: over ${DeliveryRules.MEAL_WARNING_MINUTES} min, check the meal"
+                    if (late) "Meal out $minutes min: over $mealWarningMinutes min, check the meal"
                     else "Meal out $minutes min",
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
@@ -357,6 +355,6 @@ private fun navigateTo(context: Context, stop: RouteStop, location: LocationEnti
     }
 }
 
-private fun dialWelfare(context: Context) {
-    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$WELFARE_NUMBER")))
+private fun dialWelfare(context: Context, number: String) {
+    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
 }

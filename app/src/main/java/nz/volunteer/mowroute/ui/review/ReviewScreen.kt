@@ -211,14 +211,22 @@ private fun WarningsCard(warnings: List<String>) {
 private fun TotalsCard(draft: SheetDraft) {
     val checks = draft.reconciliation.checks
     val allOk = checks.none { it.status == CheckStatus.MISMATCH }
+    // Matching totals stay folded so the stops are visible; a mismatch opens the detail straight away.
+    var expanded by remember { mutableStateOf(!allOk) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                if (allOk) "Totals match the sheet" else "Totals differ from the sheet",
-                style = MaterialTheme.typography.titleSmall,
-                color = if (allOk) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
-            )
-            checks.forEach { check ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (allOk) "Totals match the sheet" else "Totals differ from the sheet",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (allOk) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(if (expanded) "Hide" else "Details")
+                }
+            }
+            if (expanded) checks.forEach { check ->
                 val printed = check.footer?.toString() ?: "not read"
                 val status = when (check.status) {
                     CheckStatus.OK -> "OK"

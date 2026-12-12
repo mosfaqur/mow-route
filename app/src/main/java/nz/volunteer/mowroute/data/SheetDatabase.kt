@@ -2,6 +2,7 @@ package nz.volunteer.mowroute.data
 
 import androidx.room.Dao
 import androidx.room.Database
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -17,6 +18,12 @@ import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 /** One scanned sheet being reviewed. Client data stays in this app's private storage (no backup). */
+/** A sheet as listed on Home: the run plus how many stops it has. */
+data class RecentRun(
+    @Embedded val run: RunEntity,
+    val stopCount: Int,
+)
+
 @Entity(tableName = "runs", indices = [Index("status")])
 data class RunEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -159,9 +166,19 @@ abstract class SheetDao {
     @Query("DELETE FROM runs WHERE id = :id")
     abstract suspend fun deleteRun(id: Long)
 
-    /** Finished runs older than [cutoff]: their stops, outcomes and rows. Open runs are never removed. */
-    @Query("SELECT id FROM runs WHERE status = :status AND updatedAt < :cutoff")
-    abstract suspend fun finishedRunIdsBefore(status: String, cutoff: Long): List<Long>
+    /** Sheets (open or finished) last changed before [cutoff]. */
+    @Query("SELECT id FROM runs WHERE updatedAt < :cutoff")
+    abstract suspend fun runIdsUpdatedBefore(cutoff: Long): List<Long>
+
+    /** Newest sheets first, open and finished, with their stop counts, for the list on Home. */
+    @Query(
+        "SELECT r.*, (SELECT COUNT(*) FROM stops s WHERE s.runId = r.id) AS stopCount " +
+            "FROM runs r ORDER BY r.updatedAt DESC LIMIT :limit",
+    )
+    abstract fun observeRecentRuns(limit: Int): Flow<List<RecentRun>>
+
+    @Query("SELECT id FROM runs")
+    abstract suspend fun allRunIds(): List<Long>
 
     /** Replaces all stops of a run atomically, so a failed save never leaves a half-written sheet. */
     @Transaction
