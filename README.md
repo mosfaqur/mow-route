@@ -8,9 +8,28 @@ An unofficial, personal Android tool for a Meals on Wheels delivery volunteer. I
 
 1. **Scan**: scan 1 to 3 pages of the printed sheet with the ML Kit document scanner. Text is read on the phone. The scan images are deleted once they are read.
 2. **Review**: check the clients, stops, meals, labels and flags. Struck-through handwriting is shown and never stored unless you keep it. Totals are checked against the sheet's footer after every edit.
-3. **Plan**: find a pin for each address (Google Places), then calculate a route (Google Routes) in one of four orders: optimised, my usual, sheet order, or custom. The route can end at the depot or at the last stop.
-4. **Deliver**: one stop at a time, with navigation, the address read aloud, a welfare line button, a meal timer, and the outcome of each stop. The outcome buttons are locked while the phone is moving above 10 km/h. An ongoing notification shows the next stop.
-5. **Summary**: a per-stop summary you can copy.
+3. **Plan**: find a pin for each address (Google Places), then calculate a route (Google Routes) in one of four orders: optimised, my usual, sheet order, or custom. View the map full screen and end at the depot or at the last stop.
+4. **Deliver**: one stop at a time, with navigation, the address read aloud, a welfare line button, large meal badges, a persistent meal timer, and a sticky outcome bar locked while moving above 10 km/h. An ongoing notification shows the next stop. Supports light and dark high-contrast themes.
+5. **Summary**: run and drop-off timing (hub pickup time, per-stop timestamps, gaps), colour-coded route map, copy/share text, and a single-page A4 PDF report named `<delivery-date>-<route-name>.pdf` with optional volunteer contact details from Settings.
+
+## Snapshots
+
+*All snapshots below use synthetic test data (`Testville`) and a stand-in depot address — no real client information is included.*
+
+<table>
+  <tr>
+    <td align="center"><strong>Home</strong><br><img src="docs/snapshots/01-home.png" width="210" alt="Home screen"/></td>
+    <td align="center"><strong>Scan</strong><br><img src="docs/snapshots/02-scan.png" width="210" alt="Scan screen"/></td>
+    <td align="center"><strong>Review</strong><br><img src="docs/snapshots/03-review.png" width="210" alt="Review screen"/></td>
+    <td align="center"><strong>Plan route</strong><br><img src="docs/snapshots/04-plan.png" width="210" alt="Plan route screen"/></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Deliver (dark theme)</strong><br><img src="docs/snapshots/05-delivery-dark.png" width="210" alt="Delivery screen in dark theme"/></td>
+    <td align="center"><strong>Run summary</strong><br><img src="docs/snapshots/06-summary.png" width="210" alt="Run summary screen"/></td>
+    <td align="center"><strong>Single-page PDF report</strong><br><img src="docs/snapshots/07-pdf-report.png" width="210" alt="Single-page A4 PDF report"/></td>
+    <td align="center"><strong>Settings</strong><br><img src="docs/snapshots/08-settings.png" width="210" alt="Settings screen"/></td>
+  </tr>
+</table>
 
 ## Privacy
 
@@ -48,7 +67,7 @@ export ANDROID_HOME=/path/to/android-sdk     # or set sdk.dir in local.propertie
    ```sh
    ./gradlew installDebug
    ```
-5. Run the unit tests (the parser has 58 JVM tests, and the real-sheet tests skip when the git-ignored photo dumps are absent):
+5. Run the unit tests (the parser has 61 JVM tests, and the real-sheet tests skip when the git-ignored photo dumps are absent):
    ```sh
    ./gradlew test
    ```
@@ -91,6 +110,8 @@ The release build is not minified yet. It is about 56 MB, mostly the ML Kit and 
 
 - `app/`: Android app (Compose, Material 3, Room, Ktor, maps-compose, ML Kit).
 - `parser/`: pure Kotlin. OCR model, sheet parser, review edits, totals, route rules, delivery rules. JVM-tested.
+- `docs/snapshots/`: sanitized sample app screenshots and rendered PDF report.
 - `scripts/`: `smoke.sh` (install, launch, screenshot), `tap-desc.sh` (debug helper).
+- `CHANGELOG.md`: release and UI/UX change history.
 - `PROGRESS.md`: milestone log and phone-test results.
 - `CLAUDE.md`: project conventions.

@@ -2,8 +2,11 @@ package nz.volunteer.mowroute.data
 
 import android.content.Context
 import androidx.room.Room
+import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import nz.volunteer.mowroute.parser.sheet.SheetDraft
 import nz.volunteer.mowroute.parser.delivery.DeliveryOutcome
 import nz.volunteer.mowroute.parser.sheet.Stop
@@ -21,7 +24,12 @@ data class DeliveryRecord(
 )
 
 /** Saves and loads review runs. Logs nothing: rows hold client data. */
-class SheetRepository private constructor(private val dao: SheetDao) {
+class SheetRepository private constructor(
+    private val dao: SheetDao,
+    private val appContext: Context,
+) {
+    private val reportsDir: File get() = File(appContext.filesDir, "reports")
+    private val mealTimers = MealTimerStore(appContext)
 
     /** Id of the newest run still under review, or null when there is none. */
     fun observeOpenRunId(): Flow<Long?> =
@@ -90,14 +98,25 @@ class SheetRepository private constructor(private val dao: SheetDao) {
         return ids.size
     }
 
-    /** Deletes every stored sheet now. Used by Settings. */
+    /** Deletes every stored sheet and any generated PDF reports now. Used by Settings. */
     suspend fun deleteAllRuns(): Int {
         val ids = dao.allRunIds()
         ids.forEach { discard(it) }
+        withContext(Dispatchers.IO) {
+            reportsDir.listFiles()?.forEach { it.delete() }
+        }
         return ids.size
     }
 
-    suspend fun discard(runId: Long) = dao.deleteRunCompletely(runId)
+    suspend fun discard(runId: Long) {
+        withContext(Dispatchers.IO) {
+            File(reportsDir, runId.toString()).deleteRecursively()
+            reportsDir.listFiles { f -> f.isFile && (f.name == "run-$runId.pdf" || f.name.startsWith("run-$runId-")) }
+                ?.forEach { it.delete() }
+        }
+        mealTimers.clear(runId)
+        dao.deleteRunCompletely(runId)
+    }
 
     fun observeOutcomes(runId: Long): Flow<Map<String, DeliveryOutcome>> =
         dao.observeDeliveries(runId).map { rows ->
@@ -177,8 +196,9 @@ class SheetRepository private constructor(private val dao: SheetDao) {
         fun get(context: Context): SheetRepository =
             instance ?: synchronized(this) {
                 instance ?: run {
+                    val appCtx = context.applicationContext
                     val db = Room.databaseBuilder(
-                        context.applicationContext,
+                        appCtx,
                         SheetDatabase::class.java,
                         "sheets.db",
                     ).addMigrations(
@@ -187,7 +207,7 @@ class SheetRepository private constructor(private val dao: SheetDao) {
                         SheetDatabase.MIGRATION_3_4,
                         SheetDatabase.MIGRATION_4_5,
                     ).build()
-                    SheetRepository(db.sheetDao()).also { instance = it }
+                    SheetRepository(db.sheetDao(), appCtx).also { instance = it }
                 }
             }
     }

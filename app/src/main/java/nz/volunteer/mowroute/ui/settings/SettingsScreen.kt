@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -65,12 +66,18 @@ fun SettingsScreen(onBack: () -> Unit) {
     var savedMeal by remember { mutableStateOf(settings.mealWarningMinutes.toString()) }
     var savedRetention by remember { mutableStateOf(settings.retentionDays.toString()) }
     var savedLimit by remember { mutableStateOf(settings.dailyGoogleLimit.toString()) }
+    var savedVolName by remember { mutableStateOf(settings.volunteerName) }
+    var savedVolEmail by remember { mutableStateOf(settings.volunteerEmail) }
+    var savedVolPhone by remember { mutableStateOf(settings.volunteerPhone) }
 
     var depotText by remember { mutableStateOf(savedDepot) }
     var welfare by remember { mutableStateOf(savedWelfare) }
     var meal by remember { mutableStateOf(savedMeal) }
     var retention by remember { mutableStateOf(savedRetention) }
     var limit by remember { mutableStateOf(savedLimit) }
+    var volName by remember { mutableStateOf(savedVolName) }
+    var volEmail by remember { mutableStateOf(savedVolEmail) }
+    var volPhone by remember { mutableStateOf(savedVolPhone) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
@@ -79,7 +86,10 @@ fun SettingsScreen(onBack: () -> Unit) {
         welfare != savedWelfare ||
         meal != savedMeal ||
         retention != savedRetention ||
-        limit != savedLimit
+        limit != savedLimit ||
+        volName != savedVolName ||
+        volEmail != savedVolEmail ||
+        volPhone != savedVolPhone
 
     fun attemptBack() {
         if (dirty) confirmDiscard = true else onBack()
@@ -90,6 +100,8 @@ fun SettingsScreen(onBack: () -> Unit) {
         val retentionValue = retention.toLongOrNull()
         val limitValue = limit.toIntOrNull()
         val phone = welfare.trim()
+        val email = volEmail.trim()
+        val contactPhone = volPhone.trim()
         val err = when {
             phone.length < 6 || !phone.all { it.isDigit() || it == '+' || it == ' ' } ->
                 "Welfare line number needs at least 6 digits."
@@ -99,6 +111,10 @@ fun SettingsScreen(onBack: () -> Unit) {
                 "Keep sheets for must be between 1 and 365 days."
             limitValue == null || limitValue !in AppSettings.LIMIT_RANGE ->
                 "Google requests per day must be between 20 and 2000."
+            email.isNotEmpty() && (!email.contains('@') || email.contains(' ')) ->
+                "Enter a valid contact email or leave it blank."
+            contactPhone.isNotEmpty() && !contactPhone.all { it.isDigit() || it == '+' || it == ' ' || it == '-' } ->
+                "Contact number can only use digits, spaces, + or -."
             else -> null
         }
         if (err != null) {
@@ -110,16 +126,25 @@ fun SettingsScreen(onBack: () -> Unit) {
         settings.mealWarningMinutes = mealValue!!
         settings.retentionDays = retentionValue!!
         settings.dailyGoogleLimit = limitValue!!
+        settings.volunteerName = volName
+        settings.volunteerEmail = email
+        settings.volunteerPhone = contactPhone
         savedDepot = depot.load()
         savedWelfare = settings.welfareNumber
         savedMeal = settings.mealWarningMinutes.toString()
         savedRetention = settings.retentionDays.toString()
         savedLimit = settings.dailyGoogleLimit.toString()
+        savedVolName = settings.volunteerName
+        savedVolEmail = settings.volunteerEmail
+        savedVolPhone = settings.volunteerPhone
         depotText = savedDepot
         welfare = savedWelfare
         meal = savedMeal
         retention = savedRetention
         limit = savedLimit
+        volName = savedVolName
+        volEmail = savedVolEmail
+        volPhone = savedVolPhone
         errorMessage = null
         scope.launch { snackbar.showSnackbar("Settings saved.") }
         return true
@@ -183,10 +208,40 @@ fun SettingsScreen(onBack: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(inner)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            Text("Volunteer contact", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Shown on your exported PDF and shared reports. Kept on this phone until you share a report.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedTextField(
+                value = volName,
+                onValueChange = { volName = it },
+                label = { Text("Volunteer name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = volEmail,
+                onValueChange = { volEmail = it },
+                label = { Text("Contact email") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = volPhone,
+                onValueChange = { volPhone = it },
+                label = { Text("Contact number") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
             Text("Depot", style = MaterialTheme.typography.titleMedium)
             Text(
                 "Where the route starts and ends. Google receives this address for routing. Nothing else is sent.",

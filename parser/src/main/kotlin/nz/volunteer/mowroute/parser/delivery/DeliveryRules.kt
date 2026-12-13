@@ -36,11 +36,8 @@ object DeliveryRules {
     }
 
     /** Elapsed whole minutes since [startedAtMillis], or null if no timer is running or timestamps are inverted. */
-    fun mealOutMinutes(startedAtMillis: Long?, recordedAtMillis: Long): Int? {
-        val start = startedAtMillis ?: return null
-        if (recordedAtMillis < start) return null
-        return ((recordedAtMillis - start) / 60_000L).toInt()
-    }
+    fun mealOutMinutes(startedAtMillis: Long?, recordedAtMillis: Long): Int? =
+        elapsedMinutes(startedAtMillis, recordedAtMillis)
 
     /**
      * Turns a printed address into words for text-to-speech. "2/192 New Windsor Road" becomes
@@ -67,6 +64,20 @@ object DeliveryRules {
         }
         return result
     }
+
+    /** Safe PDF report filename from the delivery date (e.g. `2026-12-07`) and route name. */
+    fun reportFileName(sheetDateIso: String?, routeTitle: String?, fallbackId: Long): String {
+        val date = sheetDateIso?.sanitizeFilePart()
+        val route = routeTitle?.sanitizeFilePart()?.take(60)?.trimEnd('-')
+        val stem = listOfNotNull(date, route).joinToString("-").ifEmpty { "run-$fallbackId" }
+        return "$stem.pdf"
+    }
+
+    private fun String.sanitizeFilePart(): String? =
+        trim()
+            .replace(Regex("[^A-Za-z0-9]+"), "-")
+            .trim('-')
+            .takeIf { it.isNotEmpty() }
 }
 
 /**
@@ -94,9 +105,18 @@ object RunSummaryText {
         rows: List<SummaryRow>,
         pickedUpTime: String? = null,
         totalFromPickupMinutes: Int? = null,
+        volunteerName: String? = null,
+        volunteerEmail: String? = null,
+        volunteerPhone: String? = null,
     ): String = buildString {
         routeTitle?.let { appendLine("Meals run: $it") }
         sheetDate?.let { appendLine("Date: $it") }
+        val volunteerLine = listOfNotNull(
+            volunteerName?.trim()?.takeIf { it.isNotEmpty() },
+            volunteerPhone?.trim()?.takeIf { it.isNotEmpty() },
+            volunteerEmail?.trim()?.takeIf { it.isNotEmpty() },
+        ).joinToString(" · ")
+        if (volunteerLine.isNotEmpty()) appendLine("Volunteer: $volunteerLine")
         pickedUpTime?.let { appendLine("Picked up: $it") }
         totalFromPickupMinutes?.let { appendLine("Total from pickup: $it min") }
         val done = rows.count { it.outcome != null }

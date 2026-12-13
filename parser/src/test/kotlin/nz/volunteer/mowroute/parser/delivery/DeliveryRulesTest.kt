@@ -56,19 +56,25 @@ class DeliveryRulesTest {
     }
 
     @Test
-    fun mealOutMinutesComputesWholeElapsedMinutes() {
+    fun elapsedMinutesHandlesNullInvertedAndWholeMinutes() {
         val start = 1_000_000L
-        assertNull(DeliveryRules.mealOutMinutes(null, start + 60_000L))
-        assertNull(DeliveryRules.mealOutMinutes(start, start - 1L))
-        assertEquals(0, DeliveryRules.mealOutMinutes(start, start + 59_000L))
+        assertNull(DeliveryRules.elapsedMinutes(null, start + 60_000L))
+        assertNull(DeliveryRules.elapsedMinutes(start, start - 1L))
+        assertEquals(0, DeliveryRules.elapsedMinutes(start, start + 59_000L))
+        assertEquals(18, DeliveryRules.elapsedMinutes(start, start + 18 * 60_000L))
         assertEquals(18, DeliveryRules.mealOutMinutes(start, start + 18 * 60_000L))
     }
 
     @Test
-    fun summaryTextListsEveryStopWithItsOutcome() {
+    fun summaryTextListsEveryStopWithTimingAndOutcome() {
         val text = RunSummaryText.build(
             routeTitle = "H4 - KEA - Avondale",
             sheetDate = "Monday 7 December 2026",
+            pickedUpTime = "11:24",
+            totalFromPickupMinutes = 65,
+            volunteerName = "Alex Volunteer",
+            volunteerEmail = "alex@example.org",
+            volunteerPhone = "021 555 0199",
             rows = listOf(
                 SummaryRow(
                     number = 1,
@@ -78,9 +84,22 @@ class DeliveryRulesTest {
                     recordedAtTime = "11:42",
                     mealOutMinutes = 18,
                     mealLate = false,
+                    fromPickupMinutes = 18,
+                    sincePreviousMinutes = 18,
                 ),
                 SummaryRow(
                     number = 2,
+                    address = "6 Ted William Street",
+                    outcome = DeliveryOutcome.NO_ANSWER,
+                    clientIds = listOf("3209"),
+                    recordedAtTime = "12:29",
+                    mealOutMinutes = 65,
+                    mealLate = true,
+                    fromPickupMinutes = 65,
+                    sincePreviousMinutes = 47,
+                ),
+                SummaryRow(
+                    number = 3,
                     address = "44 Peter Buck Road",
                     outcome = null,
                     clientIds = listOf("8150", "8151"),
@@ -88,9 +107,29 @@ class DeliveryRulesTest {
             ),
         )
         assertTrue(text.contains("Meals run: H4 - KEA - Avondale"))
-        assertTrue(text.contains("Stops: 1 of 2 recorded"))
-        assertTrue(text.contains("Max meal out: 18 min"))
-        assertTrue(text.contains("1. 2/192 New Windsor Road (9246): Delivered [11:42, meal out 18 min]"))
-        assertTrue(text.contains("2. 44 Peter Buck Road (8150, 8151): To do"))
+        assertTrue(text.contains("Volunteer: Alex Volunteer · 021 555 0199 · alex@example.org"))
+        assertTrue(text.contains("Picked up: 11:24"))
+        assertTrue(text.contains("Total from pickup: 65 min"))
+        assertTrue(text.contains("Stops: 2 of 3 recorded"))
+        assertTrue(text.contains("Max meal out: 65 min"))
+        assertTrue(text.contains("1. 2/192 New Windsor Road (9246): Delivered [11:42, 18 min from pickup, +18 since last, meal out 18 min]"))
+        assertTrue(text.contains("2. 6 Ted William Street (3209): No answer [12:29, 65 min from pickup, +47 since last, meal out 65 min (late)]"))
+        assertTrue(text.contains("3. 44 Peter Buck Road (8150, 8151): To do"))
+    }
+
+    @Test
+    fun reportFileNameUsesDeliveryDateAndRouteName() {
+        assertEquals(
+            "2026-12-07-H4-KEA-Avondale.pdf",
+            DeliveryRules.reportFileName("2026-12-07", "H4 - KEA - Avondale", 7L),
+        )
+        assertEquals(
+            "H4-KEA-Avondale.pdf",
+            DeliveryRules.reportFileName(null, "H4 / KEA: Avondale!", 7L),
+        )
+        assertEquals(
+            "run-7.pdf",
+            DeliveryRules.reportFileName(null, "   ", 7L),
+        )
     }
 }

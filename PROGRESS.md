@@ -23,6 +23,11 @@
 - Network reachable: dl.google.com, services.gradle.org, maven.google.com.
 - `secrets.properties` present with one `MAPS_API_KEY=` line (not opened).
 
+## Run report PDF & Summary polish (2026-12-13)
+- **Pickup timing & Summary map (`8f6ccae`, `c56b7ee`)**: added `RunEntity.pickedUpAt` (`SheetDatabase` v5, `MIGRATION_4_5`), per-stop pickup/gap timing in Summary and `RunSummaryText`, embedded `RunMap`, text `Share`, and `RunReportPdf` shared via `FileProvider` (`file_paths.xml`).
+- **Fixes & hardening**: centralized PDF report & meal timer cleanup inside `SheetRepository` (`discard`, `purgeRunsBefore`, `deleteAllRuns`) and named exported PDFs `<delivery-date>-<route-name>.pdf` inside `files/reports/<runId>/` (tested in `DeliveryRulesTest`) so exported PDFs have clear share names and cannot outlive retention or deletion; rearranged `RunReportPdf` into a compact single-page A4 layout (2-column Summary/Timing + Route map above dynamic-height Stops table); added Volunteer name, contact email, and contact number to `AppSettings` / `SettingsScreen` and included them in `RunReportPdf` and `RunSummaryText`; guarded `captureMap` when `mapStops` is empty with a `makingPdf` busy state; initialized `MapsInitializer` in `RunMap` for immediate numbered markers; compacted the Summary bottom bar to 2 rows; deduplicated `DeliveryRules.mealOutMinutes` and `outcomeColor` and added unit tests in `DeliveryRulesTest`.
+- **Checks**: 60 parser tests pass (`0` failed, `0` skipped); `installDebug` and `assembleRelease` pass with zero warnings; Settings contact fields and single-page A4 `run-7.pdf` (`595 x 842 pts`, `1 page`) verified on `RMX3363` and `pdftoppm`.
+
 ## Drop-off meal-out tracking in Summary (2026-12-13)
 - **Room DB v4 (`MIGRATION_3_4`)**: added nullable `mealOutMinutes` column to `deliveries` (`DeliveryEntity`), keeping all existing runs and deliveries intact.
 - **Per-drop-off capture**: extracted `MealTimerStore` so both `DeliveryViewModel` and `DeliveryService` (notification `Delivered` action) keep the meal timer running from pickup and record `DeliveryRules.mealOutMinutes(startedAt, now)` at each stop outcome.

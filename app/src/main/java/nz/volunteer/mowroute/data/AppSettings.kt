@@ -29,6 +29,21 @@ class AppSettings(context: Context) {
         get() = prefs.getInt(KEY_LIMIT, DEFAULT_LIMIT).coerceIn(LIMIT_RANGE)
         set(value) = prefs.edit().putInt(KEY_LIMIT, value.coerceIn(LIMIT_RANGE)).apply()
 
+    /** Volunteer name shown on exported run reports. Kept only on this phone. */
+    var volunteerName: String
+        get() = prefs.getString(KEY_VOLUNTEER_NAME, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_VOLUNTEER_NAME, value.trim()).apply()
+
+    /** Volunteer contact email shown on exported run reports. Kept only on this phone. */
+    var volunteerEmail: String
+        get() = prefs.getString(KEY_VOLUNTEER_EMAIL, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_VOLUNTEER_EMAIL, value.trim()).apply()
+
+    /** Volunteer contact phone number shown on exported run reports. Kept only on this phone. */
+    var volunteerPhone: String
+        get() = prefs.getString(KEY_VOLUNTEER_PHONE, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_VOLUNTEER_PHONE, value.trim()).apply()
+
     companion object {
         const val DEFAULT_WELFARE = "0800720000"
         const val DEFAULT_MEAL_MINUTES = 60L
@@ -41,5 +56,8 @@ class AppSettings(context: Context) {
         private const val KEY_MEAL = "meal_minutes"
         private const val KEY_RETENTION = "retention_days"
         private const val KEY_LIMIT = "daily_limit"
+        private const val KEY_VOLUNTEER_NAME = "volunteer_name"
+        private const val KEY_VOLUNTEER_EMAIL = "volunteer_email"
+        private const val KEY_VOLUNTEER_PHONE = "volunteer_phone"
     }
 }

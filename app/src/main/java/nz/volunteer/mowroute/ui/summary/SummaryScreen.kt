@@ -63,10 +63,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.File
 import java.time.Instant
-import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.coroutines.resume
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -79,6 +79,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.MapsInitializer
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng as GmsLatLng
@@ -88,6 +89,7 @@ import com.google.maps.android.compose.MapEffect
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapType
 import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.MapsComposeExperimentalApi
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
@@ -123,6 +125,10 @@ data class SummaryUiState(
     val mapStops: List<MapStop> = emptyList(),
     val depot: Pair<Double, Double>? = null,
     val routeLine: String? = null,
+    val volunteerName: String = "",
+    val volunteerEmail: String = "",
+    val volunteerPhone: String = "",
+    val reportFileName: String = "run.pdf",
 )
 
 /** A stop with a pin, for the report map. */
@@ -155,7 +161,8 @@ class SummaryViewModel(
             val draft = repository.loadDraft(runId)
             val run = repository.runInfo(runId)
             val plan = repository.loadPlan(runId)
-            val warningMinutes = AppSettings(application).mealWarningMinutes
+            val appSettings = AppSettings(application)
+            val warningMinutes = appSettings.mealWarningMinutes
             val depotText = DepotStore(application).load()
             val depotKeyOrNull = depotText.takeIf { it.isNotBlank() }?.let { depotKey(it) }
             val locations = repository.locations(stops.map { it.key } + listOfNotNull(depotKeyOrNull))
@@ -216,6 +223,14 @@ class SummaryViewModel(
                 },
                 depot = depotLoc?.let { it.lat!! to it.lng!! },
                 routeLine = plan?.encodedPolyline,
+                volunteerName = appSettings.volunteerName,
+                volunteerEmail = appSettings.volunteerEmail,
+                volunteerPhone = appSettings.volunteerPhone,
+                reportFileName = DeliveryRules.reportFileName(
+                    sheetDateIso = draft?.header?.sheetDate?.toString(),
+                    routeTitle = draft?.header?.routeTitle,
+                    fallbackId = runId,
+                ),
             )
         }
     }
@@ -223,29 +238,46 @@ class SummaryViewModel(
     private fun hasPin(loc: LocationEntity): Boolean =
         loc.lat != null && loc.lng != null && loc.status != LocationEntity.NOT_FOUND
 
+    private fun stateWithLatestContact(): SummaryUiState {
+        val appSettings = AppSettings(getApplication())
+        return _state.value.copy(
+            volunteerName = appSettings.volunteerName,
+            volunteerEmail = appSettings.volunteerEmail,
+            volunteerPhone = appSettings.volunteerPhone,
+        )
+    }
+
     fun summaryText(): String {
-        val s = _state.value
-        return RunSummaryText.build(s.routeTitle, s.sheetDate, s.rows, s.pickedUpTime, s.totalMinutes)
+        val s = stateWithLatestContact()
+        return RunSummaryText.build(
+            routeTitle = s.routeTitle,
+            sheetDate = s.sheetDate,
+            rows = s.rows,
+            pickedUpTime = s.pickedUpTime,
+            totalFromPickupMinutes = s.totalMinutes,
+            volunteerName = s.volunteerName,
+            volunteerEmail = s.volunteerEmail,
+            volunteerPhone = s.volunteerPhone,
+        )
     }
 
     fun markCopied() {
         _state.update { it.copy(copied = true) }
     }
 
-    /** Writes the run report as a PDF in app-private storage and returns the file. */
+    /** Writes the run report as a PDF in app-private storage (replacing any prior export for this run) and returns the file. */
     suspend fun writePdf(mapImage: Bitmap?): File = withContext(Dispatchers.IO) {
-        val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm"))
-        RunReportPdf.write(getApplication(), _state.value, "run-$runId-$stamp.pdf", mapImage)
+        val rootDir = File(getApplication<Application>().filesDir, "reports")
+        rootDir.listFiles { f -> f.isFile && (f.name == "run-$runId.pdf" || f.name.startsWith("run-$runId-")) }
+            ?.forEach { it.delete() }
+        val fresh = stateWithLatestContact()
+        _state.value = fresh
+        RunReportPdf.write(getApplication(), fresh, runId.toString(), fresh.reportFileName, mapImage)
     }
 
     /** Deletes this sheet, its clients, its delivery record and any PDF reports of it, then leaves. */
     fun deleteSheet(onDone: () -> Unit) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                File(getApplication<Application>().filesDir, "reports")
-                    .listFiles { f -> f.name.startsWith("run-$runId-") }
-                    ?.forEach { it.delete() }
-            }
             repository.discard(runId)
             onDone()
         }
@@ -264,6 +296,7 @@ fun SummaryScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var confirmDelete by remember { mutableStateOf(false) }
+    var makingPdf by remember { mutableStateOf(false) }
     val mapHandle = remember { MapHandle() }
     val listState = rememberLazyListState()
 
@@ -316,6 +349,7 @@ fun SummaryScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val compactPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                             OutlinedButton(
                                 onClick = {
                                     val clipboard = context.getSystemService(ClipboardManager::class.java)
@@ -323,8 +357,9 @@ fun SummaryScreen(
                                     vm.markCopied()
                                     scope.launch { snackbar.showSnackbar("Copied report to clipboard.") }
                                 },
-                                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            ) { Text(if (ui.copied) "Copied" else "Copy report", style = MaterialTheme.typography.titleSmall) }
+                                contentPadding = compactPadding,
+                                modifier = Modifier.weight(0.95f).heightIn(min = 48.dp),
+                            ) { Text(if (ui.copied) "Copied" else "Copy", style = MaterialTheme.typography.labelLarge, maxLines = 1) }
                             OutlinedButton(
                                 onClick = {
                                     val send = Intent(Intent.ACTION_SEND).apply {
@@ -334,15 +369,20 @@ fun SummaryScreen(
                                     }
                                     context.startActivity(Intent.createChooser(send, "Share run report"))
                                 },
-                                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            ) { Text("Share", style = MaterialTheme.typography.titleSmall) }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                contentPadding = compactPadding,
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            ) { Text("Share text", style = MaterialTheme.typography.labelLarge, maxLines = 1) }
                             Button(
+                                enabled = !makingPdf,
                                 onClick = {
+                                    makingPdf = true
                                     scope.launch {
                                         try {
-                                            val mapImage = captureMap(mapHandle, listState, if (ui.pickedUpTime != null) 2 else 1)
+                                            val mapImage = if (ui.mapStops.isNotEmpty()) {
+                                                captureMap(mapHandle, listState, if (ui.pickedUpTime != null) 2 else 1)
+                                            } else {
+                                                null
+                                            }
                                             val file = vm.writePdf(mapImage)
                                             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                                             val send = Intent(Intent.ACTION_SEND).apply {
@@ -353,27 +393,46 @@ fun SummaryScreen(
                                             context.startActivity(Intent.createChooser(send, "Share PDF report"))
                                         } catch (e: Exception) {
                                             snackbar.showSnackbar("Could not make the PDF report.")
+                                        } finally {
+                                            makingPdf = false
                                         }
                                     }
                                 },
-                                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            ) { Text("PDF report", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
-                            OutlinedButton(
-                                onClick = onHome,
-                                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            ) { Text("Back to home", style = MaterialTheme.typography.titleSmall) }
+                                contentPadding = compactPadding,
+                                modifier = Modifier.weight(1.1f).heightIn(min = 48.dp),
+                            ) {
+                                Text(
+                                    if (makingPdf) "Making…" else "PDF report",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                         if (hasTodo) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val compactPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                                 OutlinedButton(
                                     onClick = onPlan,
+                                    contentPadding = compactPadding,
                                     modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                                ) { Text("Plan route") }
+                                ) { Text("Plan route", style = MaterialTheme.typography.labelLarge, maxLines = 1) }
                                 OutlinedButton(
                                     onClick = onDeliver,
+                                    contentPadding = compactPadding,
                                     modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                                ) { Text("Resume delivery") }
+                                ) { Text("Resume", style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+                                OutlinedButton(
+                                    onClick = onHome,
+                                    contentPadding = compactPadding,
+                                    modifier = Modifier.weight(0.9f).heightIn(min = 44.dp),
+                                ) { Text("Home", style = MaterialTheme.typography.labelLarge, maxLines = 1) }
                             }
+                        } else {
+                            OutlinedButton(
+                                onClick = onHome,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+                            ) { Text("Back to home", style = MaterialTheme.typography.titleSmall) }
                         }
                     }
                 }
@@ -404,6 +463,14 @@ fun SummaryScreen(
                         ui.sheetDate?.let {
                             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        val volText = listOf(ui.volunteerName.trim(), ui.volunteerPhone.trim(), ui.volunteerEmail.trim())
+                            .filter { it.isNotEmpty() }
+                            .joinToString(" · ")
+                        Text(
+                            if (volText.isNotEmpty()) "Volunteer: $volText" else "Volunteer: not set (add in Settings)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         Spacer(Modifier.size(2.dp))
                         ui.tally.filterValues { it > 0 }.forEach { (label, count) ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -543,20 +610,15 @@ private fun TimingLine(label: String, value: String) {
     }
 }
 
-private fun outcomeColor(outcome: DeliveryOutcome?): Int = AndroidColor.parseColor(
-    when (outcome) {
-        DeliveryOutcome.DELIVERED -> "#1E7E34"
-        DeliveryOutcome.NO_ANSWER -> "#D97706"
-        DeliveryOutcome.FAILED -> "#B91C1C"
-        DeliveryOutcome.SKIPPED -> "#6B7280"
-        null -> "#1D4ED8"
-    },
-)
-
 /** Map of the run: numbered stops coloured by outcome, the depot, and the planned route line. */
+@OptIn(MapsComposeExperimentalApi::class)
 @Composable
 private fun RunMap(stops: List<MapStop>, depot: Pair<Double, Double>?, routeLine: String?, handle: MapHandle) {
+    val context = LocalContext.current
     val density = LocalDensity.current
+    val mapsReady = remember(context) {
+        runCatching { MapsInitializer.initialize(context.applicationContext) }.isSuccess
+    }
     val points = listOfNotNull(depot?.let { GmsLatLng(it.first, it.second) }) + stops.map { GmsLatLng(it.lat, it.lng) }
     val camera = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(points.firstOrNull() ?: GmsLatLng(-36.8485, 174.7633), 12f)
@@ -598,9 +660,14 @@ private fun RunMap(stops: List<MapStop>, depot: Pair<Double, Double>?, routeLine
             Marker(
                 state = rememberUpdatedMarkerState(position = GmsLatLng(lat, lng)),
                 title = "Depot (start and end)",
-                icon = remember(mapLoaded) {
-                    if (mapLoaded) numberedMarkerDescriptor("D", AndroidColor.parseColor("#1E7E34"), false, density.density)
-                    else BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
+                icon = remember(mapsReady, mapLoaded) {
+                    if (mapsReady || mapLoaded) {
+                        runCatching {
+                            numberedMarkerDescriptor("D", AndroidColor.parseColor("#1E7E34"), false, density.density)
+                        }.getOrNull() ?: BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
+                    } else {
+                        BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
+                    }
                 },
             )
         }
@@ -609,9 +676,19 @@ private fun RunMap(stops: List<MapStop>, depot: Pair<Double, Double>?, routeLine
                 state = rememberUpdatedMarkerState(position = GmsLatLng(stop.lat, stop.lng)),
                 title = "${stop.number}. ${stop.label}",
                 snippet = stop.outcome?.label ?: "To do",
-                icon = remember(mapLoaded, stop.number, stop.outcome) {
-                    if (mapLoaded) numberedMarkerDescriptor(stop.number.toString(), outcomeColor(stop.outcome), false, density.density)
-                    else BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE)
+                icon = remember(mapsReady, mapLoaded, stop.number, stop.outcome) {
+                    if (mapsReady || mapLoaded) {
+                        runCatching {
+                            numberedMarkerDescriptor(
+                                stop.number.toString(),
+                                RunReportPdf.outcomeColor(stop.outcome),
+                                false,
+                                density.density,
+                            )
+                        }.getOrNull() ?: BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE)
+                    } else {
+                        BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE)
+                    }
                 },
             )
         }
@@ -641,5 +718,5 @@ private suspend fun captureMap(handle: MapHandle, listState: LazyListState, mapI
     val map = handle.map ?: return null
     if (!handle.loaded) return null
     delay(300)
-    return suspendCancellableCoroutine { cont -> map.snapshot { bitmap -> cont.resume(bitmap, null) } }
+    return suspendCancellableCoroutine { cont -> map.snapshot { bitmap -> cont.resume(bitmap) } }
 }
