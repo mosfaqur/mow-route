@@ -3,6 +3,8 @@ package nz.volunteer.mowroute.ui.summary
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
+import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -32,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -61,13 +66,31 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng as GmsLatLng
+import com.google.android.gms.maps.model.LatLngBounds
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapType
+import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.Polyline
+import com.google.maps.android.compose.rememberCameraPositionState
+import com.google.maps.android.compose.rememberUpdatedMarkerState
+import kotlin.math.roundToInt
 import nz.volunteer.mowroute.R
+import nz.volunteer.mowroute.data.DepotStore
+import nz.volunteer.mowroute.data.LocationEntity
 import nz.volunteer.mowroute.data.AppSettings
 import nz.volunteer.mowroute.data.SheetRepository
 import nz.volunteer.mowroute.parser.delivery.DeliveryOutcome
 import nz.volunteer.mowroute.parser.delivery.DeliveryRules
 import nz.volunteer.mowroute.parser.delivery.RunSummaryText
 import nz.volunteer.mowroute.parser.delivery.SummaryRow
+import nz.volunteer.mowroute.ui.plan.depotKey
+import nz.volunteer.mowroute.ui.plan.numberedMarkerDescriptor
 import nz.volunteer.mowroute.ui.theme.MowTheme
 
 data class SummaryUiState(
@@ -79,6 +102,23 @@ data class SummaryUiState(
     val maxMealOutMinutes: Int? = null,
     val mealWarningMinutes: Long = AppSettings.DEFAULT_MEAL_MINUTES,
     val copied: Boolean = false,
+    val pickedUpTime: String? = null,
+    val lastDropTime: String? = null,
+    val totalMinutes: Int? = null,
+    val averageFromPickupMinutes: Int? = null,
+    val longestGapMinutes: Int? = null,
+    val mapStops: List<MapStop> = emptyList(),
+    val depot: Pair<Double, Double>? = null,
+    val routeLine: String? = null,
+)
+
+/** A stop with a pin, for the report map. */
+data class MapStop(
+    val number: Int,
+    val lat: Double,
+    val lng: Double,
+    val outcome: DeliveryOutcome?,
+    val label: String,
 )
 
 private val dateFormat = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.ENGLISH)
@@ -100,22 +140,44 @@ class SummaryViewModel(
             val stops = repository.orderedStops(runId)
             val records = repository.observeDeliveryRecords(runId).first()
             val draft = repository.loadDraft(runId)
+            val run = repository.runInfo(runId)
+            val plan = repository.loadPlan(runId)
             val warningMinutes = AppSettings(application).mealWarningMinutes
+            val depotText = DepotStore(application).load()
+            val depotKeyOrNull = depotText.takeIf { it.isNotBlank() }?.let { depotKey(it) }
+            val locations = repository.locations(stops.map { it.key } + listOfNotNull(depotKeyOrNull))
             val zone = ZoneId.systemDefault()
+            val pickedUp = run?.pickedUpAt
+
+            // Gap since the previous drop, or since pickup for the first one, in drop order.
+            val gapByKey = HashMap<String, Int?>()
+            var previous: Long? = pickedUp
+            // Only drops after pickup count; earlier test or pre-pickup records do not start the chain.
+            records.entries
+                .filter { pickedUp == null || it.value.recordedAt >= pickedUp }
+                .sortedBy { it.value.recordedAt }
+                .forEach { (key, rec) ->
+                    gapByKey[key] = DeliveryRules.elapsedMinutes(previous, rec.recordedAt)
+                    previous = rec.recordedAt
+                }
+
             val rows = stops.mapIndexed { index, route ->
                 val rec = records[route.key]
-                val timeText = rec?.let { timeFormat.format(Instant.ofEpochMilli(it.recordedAt).atZone(zone)) }
-                val mealMinutes = rec?.mealOutMinutes
                 SummaryRow(
                     number = index + 1,
                     address = route.stop.address?.display ?: route.stop.rawAddress,
                     outcome = rec?.outcome,
                     clientIds = route.stop.clients.map { it.id },
-                    recordedAtTime = timeText,
-                    mealOutMinutes = mealMinutes,
-                    mealLate = mealMinutes != null && mealMinutes > warningMinutes,
+                    recordedAtTime = rec?.let { timeFormat.format(Instant.ofEpochMilli(it.recordedAt).atZone(zone)) },
+                    mealOutMinutes = rec?.mealOutMinutes,
+                    mealLate = rec?.mealOutMinutes?.let { it > warningMinutes } ?: false,
+                    fromPickupMinutes = rec?.let { DeliveryRules.elapsedMinutes(pickedUp, it.recordedAt) },
+                    sincePreviousMinutes = gapByKey[route.key],
                 )
             }
+            val lastDrop = records.values.maxOfOrNull { it.recordedAt }
+            val fromPickup = rows.mapNotNull { it.fromPickupMinutes }
+            val depotLoc = depotKeyOrNull?.let { locations[it] }?.takeIf { hasPin(it) }
             _state.value = SummaryUiState(
                 loaded = true,
                 rows = rows,
@@ -124,13 +186,33 @@ class SummaryViewModel(
                 sheetDate = draft?.header?.sheetDate?.format(dateFormat),
                 maxMealOutMinutes = rows.mapNotNull { it.mealOutMinutes }.maxOrNull(),
                 mealWarningMinutes = warningMinutes,
+                pickedUpTime = pickedUp?.let { timeFormat.format(Instant.ofEpochMilli(it).atZone(zone)) },
+                lastDropTime = lastDrop?.let { timeFormat.format(Instant.ofEpochMilli(it).atZone(zone)) },
+                totalMinutes = if (pickedUp != null && lastDrop != null) DeliveryRules.elapsedMinutes(pickedUp, lastDrop) else null,
+                averageFromPickupMinutes = fromPickup.takeIf { it.isNotEmpty() }?.average()?.roundToInt(),
+                longestGapMinutes = rows.mapNotNull { it.sincePreviousMinutes }.maxOrNull(),
+                mapStops = stops.mapIndexedNotNull { index, route ->
+                    val loc = locations[route.key]?.takeIf { hasPin(it) } ?: return@mapIndexedNotNull null
+                    MapStop(
+                        number = index + 1,
+                        lat = loc.lat!!,
+                        lng = loc.lng!!,
+                        outcome = records[route.key]?.outcome,
+                        label = route.stop.address?.display ?: route.stop.rawAddress,
+                    )
+                },
+                depot = depotLoc?.let { it.lat!! to it.lng!! },
+                routeLine = plan?.encodedPolyline,
             )
         }
     }
 
+    private fun hasPin(loc: LocationEntity): Boolean =
+        loc.lat != null && loc.lng != null && loc.status != LocationEntity.NOT_FOUND
+
     fun summaryText(): String {
         val s = _state.value
-        return RunSummaryText.build(s.routeTitle, s.sheetDate, s.rows)
+        return RunSummaryText.build(s.routeTitle, s.sheetDate, s.rows, s.pickedUpTime, s.totalMinutes)
     }
 
     fun markCopied() {
@@ -211,17 +293,28 @@ fun SummaryScreen(
                             OutlinedButton(
                                 onClick = {
                                     val clipboard = context.getSystemService(ClipboardManager::class.java)
-                                    clipboard.setPrimaryClip(ClipData.newPlainText("Run summary", vm.summaryText()))
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("Run report", vm.summaryText()))
                                     vm.markCopied()
-                                    scope.launch { snackbar.showSnackbar("Copied summary to clipboard.") }
+                                    scope.launch { snackbar.showSnackbar("Copied report to clipboard.") }
                                 },
                                 modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            ) { Text(if (ui.copied) "Copied" else "Copy summary", style = MaterialTheme.typography.titleSmall) }
-                            Button(
-                                onClick = onHome,
+                            ) { Text(if (ui.copied) "Copied" else "Copy report", style = MaterialTheme.typography.titleSmall) }
+                            OutlinedButton(
+                                onClick = {
+                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, "MOW Route run report")
+                                        putExtra(Intent.EXTRA_TEXT, vm.summaryText())
+                                    }
+                                    context.startActivity(Intent.createChooser(send, "Share run report"))
+                                },
                                 modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            ) { Text("Back to home", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
+                            ) { Text("Share", style = MaterialTheme.typography.titleSmall) }
                         }
+                        Button(
+                            onClick = onHome,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        ) { Text("Back to home", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
                         if (hasTodo) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(
@@ -284,6 +377,35 @@ fun SummaryScreen(
                     }
                 }
             }
+            ui.pickedUpTime?.let { pickedUp ->
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Timing", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            TimingLine("Picked up at hub", pickedUp)
+                            TimingLine("Last drop-off", ui.lastDropTime ?: "-")
+                            TimingLine("Total, pickup to last drop", ui.totalMinutes?.let { "$it min" } ?: "-")
+                            TimingLine("Average per drop, from pickup", ui.averageFromPickupMinutes?.let { "$it min" } ?: "-")
+                            TimingLine("Longest gap between drops", ui.longestGapMinutes?.let { "$it min" } ?: "-")
+                        }
+                    }
+                }
+            }
+            if (ui.mapStops.isNotEmpty()) {
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Route map", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            RunMap(ui.mapStops, ui.depot, ui.routeLine)
+                            Text(
+                                "Blue: to do · green: delivered · amber: no answer · red: could not deliver · grey: skipped",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
             items(ui.rows) { row ->
                 SummaryStopRow(row)
             }
@@ -338,6 +460,8 @@ private fun SummaryStopRow(row: SummaryRow) {
             val meta = buildList {
                 if (row.clientIds.isNotEmpty()) add("Clients: ${row.clientIds.joinToString(", ")}")
                 row.recordedAtTime?.let { add(it) }
+                row.fromPickupMinutes?.let { add("$it min from pickup") }
+                row.sincePreviousMinutes?.let { add("+$it since last") }
                 row.mealOutMinutes?.let { mins ->
                     add(if (row.mealLate) "meal out $mins min (late)" else "meal out $mins min")
                 }
@@ -358,6 +482,82 @@ private fun SummaryStopRow(row: SummaryRow) {
                 color = fg,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun TimingLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+private fun outcomeColor(outcome: DeliveryOutcome?): Int = AndroidColor.parseColor(
+    when (outcome) {
+        DeliveryOutcome.DELIVERED -> "#1E7E34"
+        DeliveryOutcome.NO_ANSWER -> "#D97706"
+        DeliveryOutcome.FAILED -> "#B91C1C"
+        DeliveryOutcome.SKIPPED -> "#6B7280"
+        null -> "#1D4ED8"
+    },
+)
+
+/** Map of the run: numbered stops coloured by outcome, the depot, and the planned route line. */
+@Composable
+private fun RunMap(stops: List<MapStop>, depot: Pair<Double, Double>?, routeLine: String?) {
+    val density = LocalDensity.current
+    val points = listOfNotNull(depot?.let { GmsLatLng(it.first, it.second) }) + stops.map { GmsLatLng(it.lat, it.lng) }
+    val camera = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(points.firstOrNull() ?: GmsLatLng(-36.8485, 174.7633), 12f)
+    }
+    var mapLoaded by remember { mutableStateOf(false) }
+    LaunchedEffect(points.size, mapLoaded) {
+        if (!mapLoaded || points.isEmpty()) return@LaunchedEffect
+        if (points.size == 1) {
+            camera.move(CameraUpdateFactory.newLatLngZoom(points[0], 14f))
+        } else {
+            val bounds = LatLngBounds.Builder().apply { points.forEach { include(it) } }.build()
+            try {
+                camera.move(CameraUpdateFactory.newLatLngBounds(bounds, 72))
+            } catch (_: IllegalStateException) {
+                // Map not laid out yet; the initial position stays.
+            }
+        }
+    }
+    val route = routeLine?.let { nz.volunteer.mowroute.parser.route.Polyline.decode(it) }.orEmpty()
+
+    GoogleMap(
+        modifier = Modifier.fillMaxWidth().height(280.dp).semantics { contentDescription = "Run route map" },
+        cameraPositionState = camera,
+        onMapLoaded = { mapLoaded = true },
+        properties = MapProperties(mapType = MapType.NORMAL),
+        uiSettings = MapUiSettings(zoomControlsEnabled = true, myLocationButtonEnabled = false),
+    ) {
+        depot?.let { (lat, lng) ->
+            Marker(
+                state = rememberUpdatedMarkerState(position = GmsLatLng(lat, lng)),
+                title = "Depot (start and end)",
+                icon = remember(mapLoaded) {
+                    if (mapLoaded) numberedMarkerDescriptor("D", AndroidColor.parseColor("#1E7E34"), false, density.density)
+                    else BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
+                },
+            )
+        }
+        stops.forEach { stop ->
+            Marker(
+                state = rememberUpdatedMarkerState(position = GmsLatLng(stop.lat, stop.lng)),
+                title = "${stop.number}. ${stop.label}",
+                snippet = stop.outcome?.label ?: "To do",
+                icon = remember(mapLoaded, stop.number, stop.outcome) {
+                    if (mapLoaded) numberedMarkerDescriptor(stop.number.toString(), outcomeColor(stop.outcome), false, density.density)
+                    else BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE)
+                },
+            )
+        }
+        if (route.isNotEmpty()) {
+            Polyline(points = route.map { GmsLatLng(it.lat, it.lng) })
         }
     }
 }

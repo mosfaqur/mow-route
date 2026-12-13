@@ -37,6 +37,8 @@ data class RunEntity(
     val metaJson: String,
     /** The saved route plan (see RunPlan), or null before one is made. Added in version 2. */
     val planJson: String? = null,
+    /** When the bags were picked up at the hub (first open of Delivery). Added in version 5. */
+    val pickedUpAt: Long? = null,
 ) {
     companion object {
         const val STATUS_OPEN = "OPEN"
@@ -191,7 +193,7 @@ abstract class SheetDao {
     }
 }
 
-@Database(entities = [RunEntity::class, StopEntity::class, LocationEntity::class, DeliveryEntity::class], version = 4, exportSchema = false)
+@Database(entities = [RunEntity::class, StopEntity::class, LocationEntity::class, DeliveryEntity::class], version = 5, exportSchema = false)
 abstract class SheetDatabase : RoomDatabase() {
     abstract fun sheetDao(): SheetDao
 
@@ -225,6 +227,13 @@ abstract class SheetDatabase : RoomDatabase() {
         val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `deliveries` ADD COLUMN `mealOutMinutes` INTEGER")
+            }
+        }
+
+        /** Adds the hub pickup time to each run. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `runs` ADD COLUMN `pickedUpAt` INTEGER")
             }
         }
     }

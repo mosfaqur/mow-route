@@ -64,6 +64,19 @@ class SheetRepository private constructor(private val dao: SheetDao) {
         dao.updateRun(run.copy(status = RunEntity.STATUS_DONE, updatedAt = now))
     }
 
+    /**
+     * Records the hub pickup. Only the first pickup is kept, so reopening Delivery does not move it.
+     * Returns true when this call set the pickup time.
+     */
+    suspend fun markPickedUp(runId: Long, now: Long): Boolean {
+        val run = dao.run(runId) ?: return false
+        if (run.pickedUpAt != null) return false
+        dao.updateRun(run.copy(pickedUpAt = now, updatedAt = now))
+        return true
+    }
+
+    suspend fun runInfo(runId: Long): RunEntity? = dao.run(runId)
+
     /** Sheets, open or finished, shown on Home, newest first. */
     fun observeRecentRuns(limit: Int = 20): Flow<List<RecentRun>> = dao.observeRecentRuns(limit)
 
@@ -172,6 +185,7 @@ class SheetRepository private constructor(private val dao: SheetDao) {
                         SheetDatabase.MIGRATION_1_2,
                         SheetDatabase.MIGRATION_2_3,
                         SheetDatabase.MIGRATION_3_4,
+                        SheetDatabase.MIGRATION_4_5,
                     ).build()
                     SheetRepository(db.sheetDao()).also { instance = it }
                 }

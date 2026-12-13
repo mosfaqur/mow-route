@@ -28,6 +28,13 @@ object DeliveryRules {
         warningMinutes: Long = MEAL_WARNING_MINUTES,
     ): Boolean = nowMillis - startedAtMillis > warningMinutes * 60_000L
 
+    /** Whole minutes from [startMillis] to [atMillis], or null if the start is unknown or after the end. */
+    fun elapsedMinutes(startMillis: Long?, atMillis: Long): Int? {
+        val start = startMillis ?: return null
+        if (atMillis < start) return null
+        return ((atMillis - start) / 60_000L).toInt()
+    }
+
     /** Elapsed whole minutes since [startedAtMillis], or null if no timer is running or timestamps are inverted. */
     fun mealOutMinutes(startedAtMillis: Long?, recordedAtMillis: Long): Int? {
         val start = startedAtMillis ?: return null
@@ -62,7 +69,11 @@ object DeliveryRules {
     }
 }
 
-/** One stop in a run summary. [clientIds] are printed IDs; they are not names, so the summary stays short. */
+/**
+ * One stop in a run summary. [clientIds] are printed IDs; they are not names, so the summary stays short.
+ * [fromPickupMinutes] is the time from hub pickup to this drop-off; [sincePreviousMinutes] is the gap since the
+ * previous drop (or since pickup for the first one).
+ */
 data class SummaryRow(
     val number: Int,
     val address: String,
@@ -71,13 +82,23 @@ data class SummaryRow(
     val recordedAtTime: String? = null,
     val mealOutMinutes: Int? = null,
     val mealLate: Boolean = false,
+    val fromPickupMinutes: Int? = null,
+    val sincePreviousMinutes: Int? = null,
 )
 
 object RunSummaryText {
-    /** Plain text for copying to a coordinator. */
-    fun build(routeTitle: String?, sheetDate: String?, rows: List<SummaryRow>): String = buildString {
-        appendLine("Meals run: ${routeTitle ?: "route not read"}")
+    /** Plain text for copying or sharing with a coordinator. */
+    fun build(
+        routeTitle: String?,
+        sheetDate: String?,
+        rows: List<SummaryRow>,
+        pickedUpTime: String? = null,
+        totalFromPickupMinutes: Int? = null,
+    ): String = buildString {
+        routeTitle?.let { appendLine("Meals run: $it") }
         sheetDate?.let { appendLine("Date: $it") }
+        pickedUpTime?.let { appendLine("Picked up: $it") }
+        totalFromPickupMinutes?.let { appendLine("Total from pickup: $it min") }
         val done = rows.count { it.outcome != null }
         appendLine("Stops: $done of ${rows.size} recorded")
         val maxOut = rows.mapNotNull { it.mealOutMinutes }.maxOrNull()
@@ -92,6 +113,8 @@ object RunSummaryText {
             val ids = if (row.clientIds.isEmpty()) "" else " (${row.clientIds.joinToString(", ")})"
             val timing = buildList {
                 row.recordedAtTime?.let { add(it) }
+                row.fromPickupMinutes?.let { add("$it min from pickup") }
+                row.sincePreviousMinutes?.let { add("+$it since last") }
                 row.mealOutMinutes?.let { mins ->
                     add(if (row.mealLate) "meal out $mins min (late)" else "meal out $mins min")
                 }

@@ -627,7 +627,7 @@ private fun PlanMap(
     }
 }
 
-private fun numberedMarkerDescriptor(
+internal fun numberedMarkerDescriptor(
     label: String,
     fillColor: Int,
     selected: Boolean,

@@ -53,6 +53,14 @@ class DeliveryViewModel(
 
     init {
         viewModelScope.launch {
+            // Pickup starts the meal clock, so meal-out time is measured from the hub.
+            val now = System.currentTimeMillis()
+            if (repository.markPickedUp(runId, now)) {
+                val started = mealTimers.start(runId, now)
+                _state.update { it.copy(mealStartedAt = started) }
+            }
+        }
+        viewModelScope.launch {
             val stops = repository.orderedStops(runId)
             _state.update { it.copy(loaded = true, stops = stops, locations = repository.locations(stops.map { s -> s.key })) }
         }
