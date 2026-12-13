@@ -28,6 +28,6 @@ Volunteer delivery tool for New Zealand Red Cross – Meals on Wheels (internal 
 - Husband/wife pairs share an address and merge into one stop.
 
 ## Device notes
-- Debug test images: `adb shell am` launch, then push to `/sdcard/Android/data/nz.volunteer.mowroute.debug/files/samples/`. Open "Load test images (debug)" once first so the app creates the folder (an adb-made folder is unreadable to the app).
+- Debug test images: `adb shell am` launch, then push to `/sdcard/Android/data/nz.volunteer.mowroute.debug/files/samples/`. Open **Settings → Debug tools → Load test images (debug)** once first so the app creates the folder (an adb-made folder is unreadable to the app).
 - Debug OCR dumps live in app-private storage: `adb exec-out run-as nz.volunteer.mowroute.debug cat files/ocr-dumps/<name>.json`. `adb pull` will not work on them.
 - Don't leave the phone's camera pointed at a real sheet while the scanner is open. An auto-capture will OCR it.

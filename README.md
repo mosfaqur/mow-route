@@ -6,11 +6,11 @@ An Android route and delivery companion for New Zealand Red Cross – Meals on W
 
 ## What it does
 
-1. **Scan**: scan 1 to 3 pages of the printed sheet with the ML Kit document scanner. Text is read on the phone. The scan images are deleted once they are read. (In debug builds, synthetic test-image loading lives under **Settings → Debug tools**.)
+1. **Scan**: scan 1 to 3 pages of the printed sheet with the ML Kit document scanner. Text is read on the phone. The scan images are deleted once they are read. (In debug builds, **Load test images (debug)** lives under **Settings → Debug tools**.)
 2. **Review**: check the clients, stops, meals, labels and flags. Struck-through handwriting is shown and never stored unless you keep it. Totals are checked against the sheet's footer after every edit.
-3. **Plan**: find a pin for each address (Google Places), then calculate a route (Google Routes) using compact side-by-side **Order** (`Optimised`, `My usual`, `Sheet order`, `Custom`) and **Ends** (`Depot`, `Last stop`, `Home`) dropdowns. View the map full screen and move pins by tap or drag.
-4. **Deliver**: one stop at a time, with navigation, the address read aloud, a welfare line button, large meal badges, a persistent meal timer, a 1:30 PM cutoff warning, quick follow-up flags (`Not sighted`, `Client unwell`, `Hard to find`, `Meals short`), and a sticky outcome bar (`Delivered`, `Left in cooler (not sighted)`, `No answer`, `Can't deliver`, `Skip`) locked while moving above 10 km/h. An ongoing notification shows the next stop. Supports red & slate light and dark high-contrast themes.
-5. **Summary**: run and drop-off timing (hub pickup time, per-stop timestamps, gaps), follow-up / leftover meal alerts with quick dial, colour-coded route map, copy/share text, one-tap Gmail PDF draft, and a single-page A4 PDF report named `<delivery-date>-<route-name>.pdf` with optional volunteer contact details from Settings.
+3. **Plan**: find a pin for each address (Google Places), then calculate a route (Google Routes) using side-by-side **Order** (`Optimised`, `My usual`, `Sheet order`, `Custom`) and **Ends** (`Depot`, `Last stop`, `Home`) dropdowns. Configure Depot and Home return addresses in **Settings → Depot and home address**, view the map full screen, and move pins by tap or drag.
+4. **Deliver**: one stop at a time, with navigation, the address read aloud, a welfare line button, large meal badges, a persistent meal timer, a `1:30 PM` delivery cutoff warning banner with one-tap coordinator call, quick follow-up chips (`Not sighted`, `Client unwell`, `Hard to find`, `Meals short`) + stop note, and a sticky outcome bar (`Delivered`, `Left in cooler (not sighted)`, `No answer`, `Can't deliver`, `Skip`) locked while moving above 10 km/h. An ongoing notification shows the next stop. Supports red & slate light and dark high-contrast themes.
+5. **Summary**: run and drop-off timing (hub pickup time, per-stop timestamps, gaps), follow-up / leftover meal alert card with quick dial (`Call Welfare`, `Coordinator`), colour-coded route map (`D`, `H`, numbered stops), copy/share text, one-tap Gmail PDF draft (`Email PDF` / `Email PDF to <name>`), and a single-page A4 PDF report named `<delivery-date>-<route-name>.pdf` (`#`, `Address`, widened 2-line-capable `Outcome` column showing full `"Left in cooler (not sighted)"` and follow-up notes, `Drop`, `From pickup`, `Since last`, `Meal out`, plus volunteer contact details).
 
 ## Snapshots
 
@@ -34,7 +34,7 @@ An Android route and delivery companion for New Zealand Red Cross – Meals on W
 ## Privacy
 
 - The sheet contains clients' names, addresses and health information. **It stays on the phone.**
-- Only address strings (and the coordinates that come back) go to Google, for the Places and Routes calls. The depot address is sent the same way. Nothing else leaves the phone.
+- Only address strings (and the coordinates that come back) go to Google, for the Places and Routes calls. The depot address and (when **Ends → Home** is used) the volunteer home address are sent the same way. Nothing else leaves the phone automatically; reports and PDFs only leave the phone when you explicitly choose **Copy**, **Share**, or **Email PDF**.
 - No analytics, crash-reporting, or advertising SDKs.
 - `android:allowBackup="false"`, and the data extraction rules exclude everything from cloud backup and device transfer.
 - Sheets, open or finished, are **deleted 15 days** after they were last changed. Change this in Settings (1 to 365 days). You can also delete all stored sheets from Settings, or one sheet from its Summary.
@@ -61,13 +61,14 @@ export ANDROID_HOME=/path/to/android-sdk     # or set sdk.dir in local.propertie
    MAPS_API_KEY=your-key-here
    ```
    This file is git-ignored. Never commit it or print the key. `local.defaults.properties` is a committed placeholder.
-2. In the Google Cloud console, enable **Maps SDK for Android**, **Places API (New)** and **Routes API**.
-3. Restrict the key to **Android apps**: package `nz.volunteer.mowroute` (and `nz.volunteer.mowroute.debug` for debug builds), with the SHA-1 of each signing key. The debug SHA-1 is in `PROGRESS.md`.
-4. Build and install the debug app:
+2. *(Optional)* Create `local-contacts.properties` (also git-ignored) if you want pre-filled coordinator defaults built into `BuildConfig` (`DEFAULT_RECIPIENT_NAME`, `DEFAULT_RECIPIENT_ROLE`, `DEFAULT_RECIPIENT_EMAIL`, `DEFAULT_COORDINATOR_NUMBER`). You can also enter or edit all volunteer, coordinator, depot, and home details directly in **Settings**.
+3. In the Google Cloud console, enable **Maps SDK for Android**, **Places API (New)** and **Routes API**.
+4. Restrict the key to **Android apps**: package `nz.volunteer.mowroute` (and `nz.volunteer.mowroute.debug` for debug builds), with the SHA-1 of each signing key. The debug SHA-1 is in `PROGRESS.md`.
+5. Build and install the debug app:
    ```sh
    ./gradlew installDebug
    ```
-5. Run the unit tests (the parser has 64 JVM tests, and the real-sheet tests skip when the git-ignored photo dumps are absent):
+6. Run the unit tests (the parser has 64 JVM tests, and the real-sheet tests skip when the git-ignored photo dumps are absent):
    ```sh
    ./gradlew test
    ```
@@ -102,8 +103,8 @@ The release build is not minified yet. It is about 56 MB, mostly the ML Kit and 
 - **OCR misreads happen.** Two were found in the sample sheet (WILLIEMS for WILLIAMS, and a lost quote in 'Deaf'). Review is where they are corrected.
 - **Routes over 25 stops** are not split. The app falls back to a straight-line order, marked approximate.
 - **Delivery needs GPS.** Outcome buttons stay locked until the phone has a fix and is under 10 km/h.
-- **Welfare number** defaults to `0800720000` (from the project plan). Set it in Settings, and confirm it with the coordinator.
-- **Meal warning** defaults to 60 minutes, an assumption. Set it in Settings, and confirm the food-safety limit.
+- **Welfare number** defaults to `0800720000` (from the project plan). Set it and the **Coordinator mobile** in Settings, and confirm them with your coordinator.
+- **Delivery cutoff** defaults to `13:30` (1:30 PM), and **Meal warning** defaults to 60 minutes. Both can be adjusted in Settings; confirm food-safety and cutoff rules with your coordinator.
 - **No cloud parser.** Parsing is entirely on the phone.
 
 ## Project layout
