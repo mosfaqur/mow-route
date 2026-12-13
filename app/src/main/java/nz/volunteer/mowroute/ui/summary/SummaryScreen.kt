@@ -4,7 +4,9 @@ import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,7 +36,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +61,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import java.io.File
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -65,13 +72,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng as GmsLatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapEffect
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapType
 import com.google.maps.android.compose.MapUiSettings
@@ -219,9 +232,20 @@ class SummaryViewModel(
         _state.update { it.copy(copied = true) }
     }
 
-    /** Deletes this sheet and everything it holds, then leaves. */
+    /** Writes the run report as a PDF in app-private storage and returns the file. */
+    suspend fun writePdf(mapImage: Bitmap?): File = withContext(Dispatchers.IO) {
+        val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm"))
+        RunReportPdf.write(getApplication(), _state.value, "run-$runId-$stamp.pdf", mapImage)
+    }
+
+    /** Deletes this sheet, its clients, its delivery record and any PDF reports of it, then leaves. */
     fun deleteSheet(onDone: () -> Unit) {
         viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                File(getApplication<Application>().filesDir, "reports")
+                    .listFiles { f -> f.name.startsWith("run-$runId-") }
+                    ?.forEach { it.delete() }
+            }
             repository.discard(runId)
             onDone()
         }
@@ -240,6 +264,8 @@ fun SummaryScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var confirmDelete by remember { mutableStateOf(false) }
+    val mapHandle = remember { MapHandle() }
+    val listState = rememberLazyListState()
 
     val hasTodo = (ui.tally["To do"] ?: 0) > 0
 
@@ -311,10 +337,32 @@ fun SummaryScreen(
                                 modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                             ) { Text("Share", style = MaterialTheme.typography.titleSmall) }
                         }
-                        Button(
-                            onClick = onHome,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                        ) { Text("Back to home", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        try {
+                                            val mapImage = captureMap(mapHandle, listState, if (ui.pickedUpTime != null) 2 else 1)
+                                            val file = vm.writePdf(mapImage)
+                                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                            val send = Intent(Intent.ACTION_SEND).apply {
+                                                type = "application/pdf"
+                                                putExtra(Intent.EXTRA_STREAM, uri)
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            context.startActivity(Intent.createChooser(send, "Share PDF report"))
+                                        } catch (e: Exception) {
+                                            snackbar.showSnackbar("Could not make the PDF report.")
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                            ) { Text("PDF report", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
+                            OutlinedButton(
+                                onClick = onHome,
+                                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                            ) { Text("Back to home", style = MaterialTheme.typography.titleSmall) }
+                        }
                         if (hasTodo) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(
@@ -333,6 +381,7 @@ fun SummaryScreen(
         },
     ) { inner ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(inner)
@@ -396,7 +445,7 @@ fun SummaryScreen(
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Route map", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            RunMap(ui.mapStops, ui.depot, ui.routeLine)
+                            RunMap(ui.mapStops, ui.depot, ui.routeLine, mapHandle)
                             Text(
                                 "Blue: to do · green: delivered · amber: no answer · red: could not deliver · grey: skipped",
                                 style = MaterialTheme.typography.labelSmall,
@@ -506,7 +555,7 @@ private fun outcomeColor(outcome: DeliveryOutcome?): Int = AndroidColor.parseCol
 
 /** Map of the run: numbered stops coloured by outcome, the depot, and the planned route line. */
 @Composable
-private fun RunMap(stops: List<MapStop>, depot: Pair<Double, Double>?, routeLine: String?) {
+private fun RunMap(stops: List<MapStop>, depot: Pair<Double, Double>?, routeLine: String?, handle: MapHandle) {
     val density = LocalDensity.current
     val points = listOfNotNull(depot?.let { GmsLatLng(it.first, it.second) }) + stops.map { GmsLatLng(it.lat, it.lng) }
     val camera = rememberCameraPositionState {
@@ -531,10 +580,20 @@ private fun RunMap(stops: List<MapStop>, depot: Pair<Double, Double>?, routeLine
     GoogleMap(
         modifier = Modifier.fillMaxWidth().height(280.dp).semantics { contentDescription = "Run route map" },
         cameraPositionState = camera,
-        onMapLoaded = { mapLoaded = true },
+        onMapLoaded = {
+            mapLoaded = true
+            handle.loaded = true
+        },
         properties = MapProperties(mapType = MapType.NORMAL),
         uiSettings = MapUiSettings(zoomControlsEnabled = true, myLocationButtonEnabled = false),
     ) {
+        MapEffect(Unit) { map -> handle.map = map }
+        DisposableEffect(handle) {
+            onDispose {
+                handle.map = null
+                handle.loaded = false
+            }
+        }
         depot?.let { (lat, lng) ->
             Marker(
                 state = rememberUpdatedMarkerState(position = GmsLatLng(lat, lng)),
@@ -560,4 +619,27 @@ private fun RunMap(stops: List<MapStop>, depot: Pair<Double, Double>?, routeLine
             Polyline(points = route.map { GmsLatLng(it.lat, it.lng) })
         }
     }
+}
+
+/** Holds the Summary map so its picture can be taken for the PDF. */
+private class MapHandle {
+    var map: GoogleMap? = null
+    var loaded: Boolean = false
+}
+
+/**
+ * Scrolls the map into view, then takes a picture of it. Returns null if the map cannot be shown in time;
+ * the PDF then falls back to the drawn route.
+ */
+private suspend fun captureMap(handle: MapHandle, listState: LazyListState, mapIndex: Int): Bitmap? {
+    listState.animateScrollToItem(mapIndex)
+    var waited = 0
+    while ((handle.map == null || !handle.loaded) && waited < 4000) {
+        delay(100)
+        waited += 100
+    }
+    val map = handle.map ?: return null
+    if (!handle.loaded) return null
+    delay(300)
+    return suspendCancellableCoroutine { cont -> map.snapshot { bitmap -> cont.resume(bitmap, null) } }
 }
