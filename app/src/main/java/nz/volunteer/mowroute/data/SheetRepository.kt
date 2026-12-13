@@ -13,6 +13,13 @@ import nz.volunteer.mowroute.parser.sheet.SheetJson
 /** A stop with the key used everywhere else (its address key). */
 data class RouteStop(val key: String, val stop: Stop)
 
+/** Outcome and timing captured at a drop-off point. */
+data class DeliveryRecord(
+    val outcome: DeliveryOutcome,
+    val recordedAt: Long,
+    val mealOutMinutes: Int?,
+)
+
 /** Saves and loads review runs. Logs nothing: rows hold client data. */
 class SheetRepository private constructor(private val dao: SheetDao) {
 
@@ -84,8 +91,25 @@ class SheetRepository private constructor(private val dao: SheetDao) {
             rows.associate { it.stopKey to DeliveryOutcome.valueOf(it.outcome) }
         }
 
-    suspend fun recordOutcome(runId: Long, stopKey: String, outcome: DeliveryOutcome, now: Long) {
-        dao.putDelivery(DeliveryEntity(runId, stopKey, outcome.name, now))
+    fun observeDeliveryRecords(runId: Long): Flow<Map<String, DeliveryRecord>> =
+        dao.observeDeliveries(runId).map { rows ->
+            rows.associate {
+                it.stopKey to DeliveryRecord(
+                    outcome = DeliveryOutcome.valueOf(it.outcome),
+                    recordedAt = it.recordedAt,
+                    mealOutMinutes = it.mealOutMinutes,
+                )
+            }
+        }
+
+    suspend fun recordOutcome(
+        runId: Long,
+        stopKey: String,
+        outcome: DeliveryOutcome,
+        now: Long,
+        mealOutMinutes: Int? = null,
+    ) {
+        dao.putDelivery(DeliveryEntity(runId, stopKey, outcome.name, now, mealOutMinutes))
     }
 
     /** Undoes the most recent outcome of the run. Returns the stop key it cleared, or null when there was none. */
@@ -144,7 +168,11 @@ class SheetRepository private constructor(private val dao: SheetDao) {
                         context.applicationContext,
                         SheetDatabase::class.java,
                         "sheets.db",
-                    ).addMigrations(SheetDatabase.MIGRATION_1_2, SheetDatabase.MIGRATION_2_3).build()
+                    ).addMigrations(
+                        SheetDatabase.MIGRATION_1_2,
+                        SheetDatabase.MIGRATION_2_3,
+                        SheetDatabase.MIGRATION_3_4,
+                    ).build()
                     SheetRepository(db.sheetDao()).also { instance = it }
                 }
             }

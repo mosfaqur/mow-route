@@ -8,7 +8,7 @@ All notable changes to **MOW Route** are documented in this file.
 - High-contrast light and dark Material 3 color theme (`MOWRouteTheme` and `MowTheme.colors`) matching the `#1F6F5C` launcher palette, with edge-to-edge system bar handling.
 - Consistent top bars with Back navigation and safe-area padding across Home, Scan, Review, Plan, Delivery, Summary, and Settings.
 - Meal badges (`24 sp`) and `28 sp` stop addresses on the Delivery screen, plus a sticky outcome bar (`Delivered`, `No answer`, `Can't deliver`, `Skip`) so stops can be recorded without scrolling.
-- Persistent per-run meal timer in `DeliveryViewModel` (survives stop recording and restarts until the run finishes).
+- Persistent per-run meal timer (`MealTimerStore`) shared by `DeliveryViewModel` and `DeliveryService`, recording drop-off timestamp (`HH:mm`) and `mealOutMinutes` per stop (`SheetDatabase` v4, `MIGRATION_3_4`), displayed in `SummaryScreen` and `RunSummaryText` export (including `Max meal out` and late warning highlights).
 - Meal editing in Review (`SheetEdits.setMeals`), full-screen client editor, and 1-tap `Mark checked` for OCR-unsure fields.
 - Numbered map markers (`D`, `1`, `2`…) and a full-screen map stop-selector for tap-to-place pin repositioning on the Plan screen.
 - Per-sheet delete action and colored status pills (`To review`, `Ready to plan`, `Finished`) on Home, plus `SnackbarHost` feedback on Summary and Settings and an unsaved-changes Back prompt in Settings.

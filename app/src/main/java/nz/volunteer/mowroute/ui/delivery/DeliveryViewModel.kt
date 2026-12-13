@@ -1,7 +1,6 @@
 package nz.volunteer.mowroute.ui.delivery
 
 import android.app.Application
-import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -11,10 +10,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import nz.volunteer.mowroute.data.LocationEntity
+import nz.volunteer.mowroute.data.MealTimerStore
 import nz.volunteer.mowroute.data.RouteStop
 import nz.volunteer.mowroute.data.SheetRepository
-import nz.volunteer.mowroute.delivery.DeliverySession
 import nz.volunteer.mowroute.delivery.DeliveryService
+import nz.volunteer.mowroute.delivery.DeliverySession
 import nz.volunteer.mowroute.parser.delivery.DeliveryOutcome
 import nz.volunteer.mowroute.parser.delivery.DeliveryRules
 
@@ -46,10 +46,9 @@ class DeliveryViewModel(
     val runId: Long = checkNotNull(savedStateHandle["runId"]) { "runId is required" }
 
     private val repository = SheetRepository.get(application)
-    private val mealTimerPrefs = application.getSharedPreferences("delivery_meal_timers", Context.MODE_PRIVATE)
-    private val mealTimerKey = "run_$runId"
+    private val mealTimers = MealTimerStore(application)
 
-    private val _state = MutableStateFlow(DeliveryUiState(mealStartedAt = loadMealStartedAt()))
+    private val _state = MutableStateFlow(DeliveryUiState(mealStartedAt = mealTimers.startedAt(runId)))
     val state: StateFlow<DeliveryUiState> = _state.asStateFlow()
 
     init {
@@ -74,8 +73,10 @@ class DeliveryViewModel(
             _state.update { it.copy(message = "Stop before recording. Buttons unlock when you are below 10 km/h.") }
             return
         }
+        val now = System.currentTimeMillis()
+        val mealOut = DeliveryRules.mealOutMinutes(current.mealStartedAt, now)
         viewModelScope.launch {
-            repository.recordOutcome(runId, next.key, outcome, System.currentTimeMillis())
+            repository.recordOutcome(runId, next.key, outcome, now, mealOut)
             _state.update { it.copy(message = null) }
         }
     }
@@ -90,13 +91,12 @@ class DeliveryViewModel(
     }
 
     fun startMeal() {
-        val started = System.currentTimeMillis()
-        mealTimerPrefs.edit().putLong(mealTimerKey, started).apply()
+        val started = mealTimers.start(runId)
         _state.update { it.copy(mealStartedAt = started) }
     }
 
     fun clearMealTimer() {
-        mealTimerPrefs.edit().remove(mealTimerKey).apply()
+        mealTimers.clear(runId)
         _state.update { it.copy(mealStartedAt = null) }
     }
 
@@ -107,13 +107,10 @@ class DeliveryViewModel(
     /** Ends tracking and marks the run done. The summary is then available from the run. */
     fun finish(onDone: () -> Unit) {
         DeliveryService.stop(getApplication())
-        mealTimerPrefs.edit().remove(mealTimerKey).apply()
+        mealTimers.clear(runId)
         viewModelScope.launch {
             repository.markDone(runId, System.currentTimeMillis())
             onDone()
         }
     }
-
-    private fun loadMealStartedAt(): Long? =
-        if (mealTimerPrefs.contains(mealTimerKey)) mealTimerPrefs.getLong(mealTimerKey, 0L).takeIf { it > 0L } else null
 }

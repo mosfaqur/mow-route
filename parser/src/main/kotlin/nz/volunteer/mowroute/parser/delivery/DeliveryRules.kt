@@ -28,6 +28,13 @@ object DeliveryRules {
         warningMinutes: Long = MEAL_WARNING_MINUTES,
     ): Boolean = nowMillis - startedAtMillis > warningMinutes * 60_000L
 
+    /** Elapsed whole minutes since [startedAtMillis], or null if no timer is running or timestamps are inverted. */
+    fun mealOutMinutes(startedAtMillis: Long?, recordedAtMillis: Long): Int? {
+        val start = startedAtMillis ?: return null
+        if (recordedAtMillis < start) return null
+        return ((recordedAtMillis - start) / 60_000L).toInt()
+    }
+
     /**
      * Turns a printed address into words for text-to-speech. "2/192 New Windsor Road" becomes
      * "unit 2, 192 New Windsor Road", so the unit is not read as a fraction.
@@ -56,7 +63,15 @@ object DeliveryRules {
 }
 
 /** One stop in a run summary. [clientIds] are printed IDs; they are not names, so the summary stays short. */
-data class SummaryRow(val number: Int, val address: String, val outcome: DeliveryOutcome?, val clientIds: List<String>)
+data class SummaryRow(
+    val number: Int,
+    val address: String,
+    val outcome: DeliveryOutcome?,
+    val clientIds: List<String>,
+    val recordedAtTime: String? = null,
+    val mealOutMinutes: Int? = null,
+    val mealLate: Boolean = false,
+)
 
 object RunSummaryText {
     /** Plain text for copying to a coordinator. */
@@ -65,13 +80,24 @@ object RunSummaryText {
         sheetDate?.let { appendLine("Date: $it") }
         val done = rows.count { it.outcome != null }
         appendLine("Stops: $done of ${rows.size} recorded")
+        val maxOut = rows.mapNotNull { it.mealOutMinutes }.maxOrNull()
+        if (maxOut != null) {
+            appendLine("Max meal out: $maxOut min")
+        }
         rows.groupBy { it.outcome?.label ?: "To do" }.forEach { (label, group) ->
             appendLine("$label: ${group.size}")
         }
         appendLine()
         rows.forEach { row ->
             val ids = if (row.clientIds.isEmpty()) "" else " (${row.clientIds.joinToString(", ")})"
-            appendLine("${row.number}. ${row.address}$ids: ${row.outcome?.label ?: "To do"}")
+            val timing = buildList {
+                row.recordedAtTime?.let { add(it) }
+                row.mealOutMinutes?.let { mins ->
+                    add(if (row.mealLate) "meal out $mins min (late)" else "meal out $mins min")
+                }
+            }.joinToString(", ")
+            val suffix = if (timing.isEmpty()) "" else " [$timing]"
+            appendLine("${row.number}. ${row.address}$ids: ${row.outcome?.label ?: "To do"}$suffix")
         }
     }.trimEnd()
 }

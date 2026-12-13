@@ -56,18 +56,41 @@ class DeliveryRulesTest {
     }
 
     @Test
+    fun mealOutMinutesComputesWholeElapsedMinutes() {
+        val start = 1_000_000L
+        assertNull(DeliveryRules.mealOutMinutes(null, start + 60_000L))
+        assertNull(DeliveryRules.mealOutMinutes(start, start - 1L))
+        assertEquals(0, DeliveryRules.mealOutMinutes(start, start + 59_000L))
+        assertEquals(18, DeliveryRules.mealOutMinutes(start, start + 18 * 60_000L))
+    }
+
+    @Test
     fun summaryTextListsEveryStopWithItsOutcome() {
         val text = RunSummaryText.build(
             routeTitle = "H4 - KEA - Avondale",
             sheetDate = "Monday 7 December 2026",
             rows = listOf(
-                SummaryRow(1, "2/192 New Windsor Road", DeliveryOutcome.DELIVERED, listOf("9246")),
-                SummaryRow(2, "44 Peter Buck Road", null, listOf("8150", "8151")),
+                SummaryRow(
+                    number = 1,
+                    address = "2/192 New Windsor Road",
+                    outcome = DeliveryOutcome.DELIVERED,
+                    clientIds = listOf("9246"),
+                    recordedAtTime = "11:42",
+                    mealOutMinutes = 18,
+                    mealLate = false,
+                ),
+                SummaryRow(
+                    number = 2,
+                    address = "44 Peter Buck Road",
+                    outcome = null,
+                    clientIds = listOf("8150", "8151"),
+                ),
             ),
         )
         assertTrue(text.contains("Meals run: H4 - KEA - Avondale"))
         assertTrue(text.contains("Stops: 1 of 2 recorded"))
-        assertTrue(text.contains("1. 2/192 New Windsor Road (9246): Delivered"))
+        assertTrue(text.contains("Max meal out: 18 min"))
+        assertTrue(text.contains("1. 2/192 New Windsor Road (9246): Delivered [11:42, meal out 18 min]"))
         assertTrue(text.contains("2. 44 Peter Buck Road (8150, 8151): To do"))
     }
 }

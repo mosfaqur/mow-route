@@ -51,6 +51,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import java.time.Instant
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,6 +62,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import nz.volunteer.mowroute.R
+import nz.volunteer.mowroute.data.AppSettings
 import nz.volunteer.mowroute.data.SheetRepository
 import nz.volunteer.mowroute.parser.delivery.DeliveryOutcome
 import nz.volunteer.mowroute.parser.delivery.DeliveryRules
@@ -73,10 +76,13 @@ data class SummaryUiState(
     val tally: Map<String, Int> = emptyMap(),
     val routeTitle: String? = null,
     val sheetDate: String? = null,
+    val maxMealOutMinutes: Int? = null,
+    val mealWarningMinutes: Long = AppSettings.DEFAULT_MEAL_MINUTES,
     val copied: Boolean = false,
 )
 
 private val dateFormat = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.ENGLISH)
+private val timeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 
 class SummaryViewModel(
     application: Application,
@@ -92,22 +98,32 @@ class SummaryViewModel(
     init {
         viewModelScope.launch {
             val stops = repository.orderedStops(runId)
-            val outcomes = repository.observeOutcomes(runId).first()
+            val records = repository.observeDeliveryRecords(runId).first()
             val draft = repository.loadDraft(runId)
+            val warningMinutes = AppSettings(application).mealWarningMinutes
+            val zone = ZoneId.systemDefault()
             val rows = stops.mapIndexed { index, route ->
+                val rec = records[route.key]
+                val timeText = rec?.let { timeFormat.format(Instant.ofEpochMilli(it.recordedAt).atZone(zone)) }
+                val mealMinutes = rec?.mealOutMinutes
                 SummaryRow(
                     number = index + 1,
                     address = route.stop.address?.display ?: route.stop.rawAddress,
-                    outcome = outcomes[route.key],
+                    outcome = rec?.outcome,
                     clientIds = route.stop.clients.map { it.id },
+                    recordedAtTime = timeText,
+                    mealOutMinutes = mealMinutes,
+                    mealLate = mealMinutes != null && mealMinutes > warningMinutes,
                 )
             }
             _state.value = SummaryUiState(
                 loaded = true,
                 rows = rows,
-                tally = DeliveryRules.tally(stops.map { it.key }, outcomes),
+                tally = DeliveryRules.tally(stops.map { it.key }, records.mapValues { it.value.outcome }),
                 routeTitle = draft?.header?.routeTitle,
                 sheetDate = draft?.header?.sheetDate?.format(dateFormat),
+                maxMealOutMinutes = rows.mapNotNull { it.mealOutMinutes }.maxOrNull(),
+                mealWarningMinutes = warningMinutes,
             )
         }
     }
@@ -253,6 +269,18 @@ fun SummaryScreen(
                                 Text(count.toString(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                             }
                         }
+                        ui.maxMealOutMinutes?.let { maxMins ->
+                            val late = maxMins > ui.mealWarningMinutes
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Max meal out", style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    if (late) "$maxMins min (over ${ui.mealWarningMinutes}m)" else "$maxMins min",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -307,11 +335,18 @@ private fun SummaryStopRow(row: SummaryRow) {
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("${row.number}. ${row.address}", style = MaterialTheme.typography.bodyLarge)
-            if (row.clientIds.isNotEmpty()) {
+            val meta = buildList {
+                if (row.clientIds.isNotEmpty()) add("Clients: ${row.clientIds.joinToString(", ")}")
+                row.recordedAtTime?.let { add(it) }
+                row.mealOutMinutes?.let { mins ->
+                    add(if (row.mealLate) "meal out $mins min (late)" else "meal out $mins min")
+                }
+            }.joinToString(" · ")
+            if (meta.isNotEmpty()) {
                 Text(
-                    "Clients: ${row.clientIds.joinToString(", ")}",
+                    meta,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (row.mealLate) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

@@ -23,6 +23,12 @@
 - Network reachable: dl.google.com, services.gradle.org, maven.google.com.
 - `secrets.properties` present with one `MAPS_API_KEY=` line (not opened).
 
+## Drop-off meal-out tracking in Summary (2026-12-13)
+- **Room DB v4 (`MIGRATION_3_4`)**: added nullable `mealOutMinutes` column to `deliveries` (`DeliveryEntity`), keeping all existing runs and deliveries intact.
+- **Per-drop-off capture**: extracted `MealTimerStore` so both `DeliveryViewModel` and `DeliveryService` (notification `Delivered` action) keep the meal timer running from pickup and record `DeliveryRules.mealOutMinutes(startedAt, now)` at each stop outcome.
+- **Summary & export**: `SummaryScreen` and `RunSummaryText.build` now show each stop's drop-off time (`HH:mm`), meal-out duration (`meal out X min`, highlighted if over `mealWarningMinutes`), and `Max meal out` in the header and copied text.
+- **Checks**: 60 parser tests pass (`0` failed, `0` skipped); `installDebug` and `assembleRelease` pass; DB v3→v4 migration and Summary screen verified on `RMX3363` with no crashes in `logcat`.
+
 ## UI/UX improvement pass (2026-12-13)
 - **Theme & system bars**: replaced baseline M3 purple with a high-contrast teal/slate light & dark palette (`Theme.kt`, `MowTheme.colors`) matching the launcher icon, and enabled edge-to-edge display (`MainActivity`).
 - **Delivery screen**: added `24 sp` meal badges per client, bumped addresses to `28 sp`, replaced empty clickable chips with color-coded warning/label badges, moved `Navigate` / `Speak` / `Welfare` into a compact action row, moved `Delivered` / `No answer` / `Can't deliver` / `Skip` into a sticky bottom bar, and added a top bar with Back, progress count, `Undo`, `Finish`, GPS status pill, and a persistent per-run meal timer (`SharedPreferences`, no longer reset on stop record).

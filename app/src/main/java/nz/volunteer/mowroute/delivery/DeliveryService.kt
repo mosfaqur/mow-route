@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import nz.volunteer.mowroute.LOG_TAG
 import nz.volunteer.mowroute.MainActivity
+import nz.volunteer.mowroute.data.MealTimerStore
 import nz.volunteer.mowroute.data.SheetRepository
 import nz.volunteer.mowroute.parser.delivery.DeliveryOutcome
 import nz.volunteer.mowroute.parser.delivery.DeliveryRules
@@ -118,7 +119,9 @@ class DeliveryService : Service() {
             val repository = SheetRepository.get(applicationContext)
             val outcomes = repository.observeOutcomes(runId).first()
             val next = DeliveryRules.nextPending(routeKeys(), outcomes) ?: return@launch
-            repository.recordOutcome(runId, next, DeliveryOutcome.DELIVERED, System.currentTimeMillis())
+            val now = System.currentTimeMillis()
+            val mealOut = DeliveryRules.mealOutMinutes(MealTimerStore(applicationContext).startedAt(runId), now)
+            repository.recordOutcome(runId, next, DeliveryOutcome.DELIVERED, now, mealOut)
         }
     }
 

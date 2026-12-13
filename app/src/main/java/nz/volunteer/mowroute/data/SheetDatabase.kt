@@ -106,6 +106,8 @@ data class DeliveryEntity(
     /** A DeliveryOutcome name. */
     val outcome: String,
     val recordedAt: Long,
+    /** Whole minutes the meals had been out since the run's meal timer started, or null if timer wasn't active. */
+    val mealOutMinutes: Int? = null,
 )
 
 @Dao
@@ -189,7 +191,7 @@ abstract class SheetDao {
     }
 }
 
-@Database(entities = [RunEntity::class, StopEntity::class, LocationEntity::class, DeliveryEntity::class], version = 3, exportSchema = false)
+@Database(entities = [RunEntity::class, StopEntity::class, LocationEntity::class, DeliveryEntity::class], version = 4, exportSchema = false)
 abstract class SheetDatabase : RoomDatabase() {
     abstract fun sheetDao(): SheetDao
 
@@ -216,6 +218,13 @@ abstract class SheetDatabase : RoomDatabase() {
                         "`recordedAt` INTEGER NOT NULL, PRIMARY KEY(`runId`, `stopKey`), " +
                         "FOREIGN KEY(`runId`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
                 )
+            }
+        }
+
+        /** Adds meal-out minutes recorded at each drop-off. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `deliveries` ADD COLUMN `mealOutMinutes` INTEGER")
             }
         }
     }
