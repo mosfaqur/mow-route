@@ -1,10 +1,12 @@
 package nz.volunteer.mowroute.data
 
 import android.content.Context
+import nz.volunteer.mowroute.BuildConfig
+import nz.volunteer.mowroute.parser.delivery.DeliveryRules
 
 /**
- * Settings the volunteer can change. Kept only on this phone. The depot address is held separately by
- * [DepotStore] because the Plan screen already edits it.
+ * Settings the volunteer can change. Kept only on this phone. Addresses are held separately by
+ * [DepotStore], and optional local contact defaults come from git-ignored `local-contacts.properties`.
  */
 class AppSettings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -13,6 +15,21 @@ class AppSettings(context: Context) {
     var welfareNumber: String
         get() = prefs.getString(KEY_WELFARE, DEFAULT_WELFARE).orEmpty()
         set(value) = prefs.edit().putString(KEY_WELFARE, value.trim()).apply()
+
+    /** Coordinator mobile number used when undelivered meals remain at the depot. */
+    var coordinatorNumber: String
+        get() = prefs.getString(KEY_COORDINATOR, BuildConfig.DEFAULT_COORDINATOR_NUMBER).orEmpty()
+        set(value) = prefs.edit().putString(KEY_COORDINATOR, value.trim()).apply()
+
+    /** 24-hour cutoff time (HH:mm) by which meals should be delivered. */
+    var cutoffTime: String
+        get() = prefs.getString(KEY_CUTOFF_TIME, DeliveryRules.DEFAULT_CUTOFF_TIME).orEmpty()
+            .takeIf { DeliveryRules.parseCutoffTime(it) != null } ?: DeliveryRules.DEFAULT_CUTOFF_TIME
+        set(value) {
+            if (DeliveryRules.parseCutoffTime(value) != null) {
+                prefs.edit().putString(KEY_CUTOFF_TIME, value.trim()).apply()
+            }
+        }
 
     /** Minutes after the meal timer starts before the late warning shows. */
     var mealWarningMinutes: Long
@@ -44,20 +61,40 @@ class AppSettings(context: Context) {
         get() = prefs.getString(KEY_VOLUNTEER_PHONE, "").orEmpty()
         set(value) = prefs.edit().putString(KEY_VOLUNTEER_PHONE, value.trim()).apply()
 
+    /** Default recipient name for one-tap email drafts. */
+    var reportRecipientName: String
+        get() = prefs.getString(KEY_RECIPIENT_NAME, BuildConfig.DEFAULT_RECIPIENT_NAME).orEmpty()
+        set(value) = prefs.edit().putString(KEY_RECIPIENT_NAME, value.trim()).apply()
+
+    /** Default recipient role/title shown in email drafts. */
+    var reportRecipientRole: String
+        get() = prefs.getString(KEY_RECIPIENT_ROLE, BuildConfig.DEFAULT_RECIPIENT_ROLE).orEmpty()
+        set(value) = prefs.edit().putString(KEY_RECIPIENT_ROLE, value.trim()).apply()
+
+    /** Default recipient email address for one-tap PDF report drafts. */
+    var reportRecipientEmail: String
+        get() = prefs.getString(KEY_RECIPIENT_EMAIL, BuildConfig.DEFAULT_RECIPIENT_EMAIL).orEmpty()
+        set(value) = prefs.edit().putString(KEY_RECIPIENT_EMAIL, value.trim()).apply()
+
     companion object {
         const val DEFAULT_WELFARE = "0800720000"
         const val DEFAULT_MEAL_MINUTES = 60L
-        const val DEFAULT_RETENTION_DAYS = 30L
+        const val DEFAULT_RETENTION_DAYS = 15L
         const val DEFAULT_LIMIT = 300
         val MEAL_RANGE = 15L..240L
         val RETENTION_RANGE = 1L..365L
         val LIMIT_RANGE = 20..2000
         private const val KEY_WELFARE = "welfare"
+        private const val KEY_COORDINATOR = "coordinator"
+        private const val KEY_CUTOFF_TIME = "cutoff_time"
         private const val KEY_MEAL = "meal_minutes"
         private const val KEY_RETENTION = "retention_days"
         private const val KEY_LIMIT = "daily_limit"
         private const val KEY_VOLUNTEER_NAME = "volunteer_name"
         private const val KEY_VOLUNTEER_EMAIL = "volunteer_email"
         private const val KEY_VOLUNTEER_PHONE = "volunteer_phone"
+        private const val KEY_RECIPIENT_NAME = "recipient_name"
+        private const val KEY_RECIPIENT_ROLE = "recipient_role"
+        private const val KEY_RECIPIENT_EMAIL = "recipient_email"
     }
 }

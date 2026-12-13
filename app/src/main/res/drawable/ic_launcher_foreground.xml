@@ -1,17 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generic plate-and-cover mark. No Red Cross logo or branding. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,30 a24,24 0 1,1 0,48 a24,24 0 1,1 0,-48 Z" />
-    <path
-        android:fillColor="#1F6F5C"
-        android:pathData="M54,44 a10,10 0 1,1 0,20 a10,10 0 1,1 0,-20 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M24,76 h60 v4 h-60 Z" />
+        android:fillColor="#C8102E"
+        android:pathData="M47,30 h14 v17 h17 v14 h-17 v17 h-14 v-17 h-17 v-14 h17 Z" />
 </vector>

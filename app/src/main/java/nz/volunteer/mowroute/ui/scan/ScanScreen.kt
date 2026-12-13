@@ -217,19 +217,6 @@ fun ScanScreen(
                     Text("Start scanning", style = MaterialTheme.typography.titleLarge)
                 }
             }
-
-            if (BuildConfig.DEBUG) {
-                OutlinedButton(
-                    enabled = !busy,
-                    onClick = { vm.loadTestImages() },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .semantics { contentDescription = "Load test images" },
-                ) {
-                    Text("Load test images (debug)", style = MaterialTheme.typography.labelLarge)
-                }
-            }
         }
     }
 }

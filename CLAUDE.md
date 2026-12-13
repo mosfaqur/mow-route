@@ -1,6 +1,6 @@
 # MOW Route – project conventions
 
-Unofficial personal volunteer tool (Meals on Wheels delivery). Not a Red Cross app: no Red Cross name or logos in the app.
+Volunteer delivery tool for New Zealand Red Cross – Meals on Wheels (internal volunteer use).
 
 - Package: `nz.volunteer.mowroute` (debug build suffix `.debug`)
 - App name: "MOW Route"; log tag: `MOWRoute`

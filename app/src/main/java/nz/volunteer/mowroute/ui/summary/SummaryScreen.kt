@@ -1,11 +1,14 @@
 package nz.volunteer.mowroute.ui.summary
 
 import android.app.Application
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
+import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,7 +60,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -102,9 +108,13 @@ import nz.volunteer.mowroute.data.AppSettings
 import nz.volunteer.mowroute.data.SheetRepository
 import nz.volunteer.mowroute.parser.delivery.DeliveryOutcome
 import nz.volunteer.mowroute.parser.delivery.DeliveryRules
+import nz.volunteer.mowroute.parser.delivery.RunReportEmail
 import nz.volunteer.mowroute.parser.delivery.RunSummaryText
 import nz.volunteer.mowroute.parser.delivery.SummaryRow
+import nz.volunteer.mowroute.parser.delivery.needsFollowUp
+import nz.volunteer.mowroute.parser.route.EndOption
 import nz.volunteer.mowroute.ui.plan.depotKey
+import nz.volunteer.mowroute.ui.plan.homeKey
 import nz.volunteer.mowroute.ui.plan.numberedMarkerDescriptor
 import nz.volunteer.mowroute.ui.theme.MowTheme
 
@@ -124,12 +134,20 @@ data class SummaryUiState(
     val longestGapMinutes: Int? = null,
     val mapStops: List<MapStop> = emptyList(),
     val depot: Pair<Double, Double>? = null,
+    val home: Pair<Double, Double>? = null,
     val routeLine: String? = null,
     val volunteerName: String = "",
     val volunteerEmail: String = "",
     val volunteerPhone: String = "",
+    val reportRecipientName: String = "",
+    val reportRecipientRole: String = "",
+    val reportRecipientEmail: String = "",
+    val welfareNumber: String = AppSettings.DEFAULT_WELFARE,
+    val coordinatorNumber: String = "",
     val reportFileName: String = "run.pdf",
 )
+
+data class EmailDraftPayload(val to: String, val subject: String, val body: String)
 
 /** A stop with a pin, for the report map. */
 data class MapStop(
@@ -155,17 +173,28 @@ class SummaryViewModel(
     val state: StateFlow<SummaryUiState> = _state.asStateFlow()
 
     init {
+        refresh()
+    }
+
+    fun refresh() {
         viewModelScope.launch {
             val stops = repository.orderedStops(runId)
             val records = repository.observeDeliveryRecords(runId).first()
             val draft = repository.loadDraft(runId)
             val run = repository.runInfo(runId)
             val plan = repository.loadPlan(runId)
-            val appSettings = AppSettings(application)
+            val app = getApplication<Application>()
+            val appSettings = AppSettings(app)
             val warningMinutes = appSettings.mealWarningMinutes
-            val depotText = DepotStore(application).load()
+            val depotStore = DepotStore(app)
+            val depotText = depotStore.load()
             val depotKeyOrNull = depotText.takeIf { it.isNotBlank() }?.let { depotKey(it) }
-            val locations = repository.locations(stops.map { it.key } + listOfNotNull(depotKeyOrNull))
+            val homeKeyOrNull = if (plan?.endOption == EndOption.RETURN_HOME) {
+                depotStore.loadHome().takeIf { it.isNotBlank() }?.let { homeKey(it) }
+            } else {
+                null
+            }
+            val locations = repository.locations(stops.map { it.key } + listOfNotNull(depotKeyOrNull, homeKeyOrNull))
             val zone = ZoneId.systemDefault()
             val pickedUp = run?.pickedUpAt
 
@@ -193,11 +222,13 @@ class SummaryViewModel(
                     mealLate = rec?.mealOutMinutes?.let { it > warningMinutes } ?: false,
                     fromPickupMinutes = rec?.let { DeliveryRules.elapsedMinutes(pickedUp, it.recordedAt) },
                     sincePreviousMinutes = gapByKey[route.key],
+                    followUpNote = rec?.followUpNote,
                 )
             }
             val lastDrop = records.values.maxOfOrNull { it.recordedAt }
             val fromPickup = rows.mapNotNull { it.fromPickupMinutes }
             val depotLoc = depotKeyOrNull?.let { locations[it] }?.takeIf { hasPin(it) }
+            val homeLoc = homeKeyOrNull?.let { locations[it] }?.takeIf { hasPin(it) }
             _state.value = SummaryUiState(
                 loaded = true,
                 rows = rows,
@@ -222,10 +253,16 @@ class SummaryViewModel(
                     )
                 },
                 depot = depotLoc?.let { it.lat!! to it.lng!! },
+                home = homeLoc?.let { it.lat!! to it.lng!! },
                 routeLine = plan?.encodedPolyline,
                 volunteerName = appSettings.volunteerName,
                 volunteerEmail = appSettings.volunteerEmail,
                 volunteerPhone = appSettings.volunteerPhone,
+                reportRecipientName = appSettings.reportRecipientName,
+                reportRecipientRole = appSettings.reportRecipientRole,
+                reportRecipientEmail = appSettings.reportRecipientEmail,
+                welfareNumber = appSettings.welfareNumber,
+                coordinatorNumber = appSettings.coordinatorNumber,
                 reportFileName = DeliveryRules.reportFileName(
                     sheetDateIso = draft?.header?.sheetDate?.toString(),
                     routeTitle = draft?.header?.routeTitle,
@@ -244,6 +281,34 @@ class SummaryViewModel(
             volunteerName = appSettings.volunteerName,
             volunteerEmail = appSettings.volunteerEmail,
             volunteerPhone = appSettings.volunteerPhone,
+            reportRecipientName = appSettings.reportRecipientName,
+            reportRecipientRole = appSettings.reportRecipientRole,
+            reportRecipientEmail = appSettings.reportRecipientEmail,
+            welfareNumber = appSettings.welfareNumber,
+            coordinatorNumber = appSettings.coordinatorNumber,
+        )
+    }
+
+    fun emailDraft(): EmailDraftPayload {
+        val s = stateWithLatestContact()
+        return EmailDraftPayload(
+            to = s.reportRecipientEmail.trim(),
+            subject = RunReportEmail.subject(s.routeTitle, s.sheetDate),
+            body = RunReportEmail.body(
+                recipientName = s.reportRecipientName,
+                recipientRole = s.reportRecipientRole,
+                routeTitle = s.routeTitle,
+                sheetDate = s.sheetDate,
+                tally = s.tally,
+                maxMealOutMinutes = s.maxMealOutMinutes,
+                pickedUpTime = s.pickedUpTime,
+                lastDropTime = s.lastDropTime,
+                totalMinutes = s.totalMinutes,
+                volunteerName = s.volunteerName,
+                volunteerPhone = s.volunteerPhone,
+                volunteerEmail = s.volunteerEmail,
+                rows = s.rows,
+            ),
         )
     }
 
@@ -299,8 +364,29 @@ fun SummaryScreen(
     var makingPdf by remember { mutableStateOf(false) }
     val mapHandle = remember { MapHandle() }
     val listState = rememberLazyListState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, vm) {
+        var firstResume = true
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (firstResume) {
+                    firstResume = false
+                } else {
+                    vm.refresh()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val hasTodo = (ui.tally["To do"] ?: 0) > 0
+    val followUpRows = ui.rows.filter { it.needsFollowUp() }
+    val hasUndelivered = (ui.tally[DeliveryOutcome.NO_ANSWER.label] ?: 0) +
+        (ui.tally[DeliveryOutcome.FAILED.label] ?: 0) +
+        (ui.tally[DeliveryOutcome.SKIPPED.label] ?: 0) > 0
+    val showFollowUpCard = followUpRows.isNotEmpty() || hasUndelivered
+    val mapListIndex = 1 + (if (ui.pickedUpTime != null) 1 else 0) + (if (showFollowUpCard) 1 else 0)
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -340,6 +426,67 @@ fun SummaryScreen(
         },
         bottomBar = {
             if (ui.loaded) {
+                fun exportPdf(onReady: (File, Uri) -> Unit) {
+                    makingPdf = true
+                    scope.launch {
+                        try {
+                            val mapImage = if (ui.mapStops.isNotEmpty()) {
+                                captureMap(mapHandle, listState, mapListIndex)
+                            } else {
+                                null
+                            }
+                            val file = vm.writePdf(mapImage)
+                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                            onReady(file, uri)
+                        } catch (e: Exception) {
+                            snackbar.showSnackbar("Could not make the PDF report.")
+                        } finally {
+                            makingPdf = false
+                        }
+                    }
+                }
+
+                val recipientFirst = ui.reportRecipientName.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
+                val emailButtonLabel = when {
+                    makingPdf -> "Making…"
+                    recipientFirst.isNotEmpty() -> "Email PDF to $recipientFirst"
+                    else -> "Email PDF"
+                }
+
+                fun draftEmail() {
+                    exportPdf { file, uri ->
+                        val draft = vm.emailDraft()
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/pdf"
+                            if (draft.to.isNotEmpty()) putExtra(Intent.EXTRA_EMAIL, arrayOf(draft.to))
+                            putExtra(Intent.EXTRA_SUBJECT, draft.subject)
+                            putExtra(Intent.EXTRA_TEXT, draft.body)
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            clipData = ClipData.newRawUri(file.name, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        val gmail = Intent(send).setPackage("com.google.android.gm")
+                        val composeTarget = context.packageManager
+                            .queryIntentActivities(gmail, 0)
+                            .firstOrNull { it.activityInfo.name.contains("Compose", ignoreCase = true) }
+                        if (composeTarget != null) {
+                            gmail.component = ComponentName(
+                                composeTarget.activityInfo.packageName,
+                                composeTarget.activityInfo.name,
+                            )
+                        }
+                        try {
+                            context.startActivity(gmail)
+                        } catch (_: ActivityNotFoundException) {
+                            try {
+                                context.startActivity(Intent.createChooser(send, "Draft report email"))
+                            } catch (_: ActivityNotFoundException) {
+                                scope.launch { snackbar.showSnackbar("No email app found on this phone.") }
+                            }
+                        }
+                    }
+                }
+
                 Surface(tonalElevation = 4.dp, shadowElevation = 8.dp) {
                     Column(
                         modifier = Modifier
@@ -348,8 +495,8 @@ fun SummaryScreen(
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        val compactPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val compactPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                             OutlinedButton(
                                 onClick = {
                                     val clipboard = context.getSystemService(ClipboardManager::class.java)
@@ -358,81 +505,87 @@ fun SummaryScreen(
                                     scope.launch { snackbar.showSnackbar("Copied report to clipboard.") }
                                 },
                                 contentPadding = compactPadding,
-                                modifier = Modifier.weight(0.95f).heightIn(min = 48.dp),
+                                modifier = Modifier.weight(0.85f).heightIn(min = 46.dp),
                             ) { Text(if (ui.copied) "Copied" else "Copy", style = MaterialTheme.typography.labelLarge, maxLines = 1) }
                             OutlinedButton(
                                 onClick = {
                                     val send = Intent(Intent.ACTION_SEND).apply {
                                         type = "text/plain"
-                                        putExtra(Intent.EXTRA_SUBJECT, "MOW Route run report")
+                                        putExtra(Intent.EXTRA_SUBJECT, RunReportEmail.subject(ui.routeTitle, ui.sheetDate))
                                         putExtra(Intent.EXTRA_TEXT, vm.summaryText())
                                     }
                                     context.startActivity(Intent.createChooser(send, "Share run report"))
                                 },
                                 contentPadding = compactPadding,
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                modifier = Modifier.weight(1.05f).heightIn(min = 46.dp),
                             ) { Text("Share text", style = MaterialTheme.typography.labelLarge, maxLines = 1) }
-                            Button(
+                            OutlinedButton(
                                 enabled = !makingPdf,
                                 onClick = {
-                                    makingPdf = true
-                                    scope.launch {
-                                        try {
-                                            val mapImage = if (ui.mapStops.isNotEmpty()) {
-                                                captureMap(mapHandle, listState, if (ui.pickedUpTime != null) 2 else 1)
-                                            } else {
-                                                null
-                                            }
-                                            val file = vm.writePdf(mapImage)
-                                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                                            val send = Intent(Intent.ACTION_SEND).apply {
-                                                type = "application/pdf"
-                                                putExtra(Intent.EXTRA_STREAM, uri)
-                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                            }
-                                            context.startActivity(Intent.createChooser(send, "Share PDF report"))
-                                        } catch (e: Exception) {
-                                            snackbar.showSnackbar("Could not make the PDF report.")
-                                        } finally {
-                                            makingPdf = false
+                                    exportPdf { file, uri ->
+                                        val send = Intent(Intent.ACTION_SEND).apply {
+                                            type = "application/pdf"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            clipData = ClipData.newRawUri(file.name, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
+                                        context.startActivity(Intent.createChooser(send, "Share PDF report"))
                                     }
                                 },
                                 contentPadding = compactPadding,
-                                modifier = Modifier.weight(1.1f).heightIn(min = 48.dp),
+                                modifier = Modifier.weight(1.05f).heightIn(min = 46.dp),
                             ) {
                                 Text(
-                                    if (makingPdf) "Making…" else "PDF report",
+                                    if (makingPdf) "Making…" else "Share PDF",
                                     style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                 )
                             }
                         }
                         if (hasTodo) {
+                            Button(
+                                enabled = !makingPdf,
+                                onClick = ::draftEmail,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            ) {
+                                Icon(painter = painterResource(R.drawable.ic_mail), contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.size(8.dp))
+                                Text(emailButtonLabel, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                val compactPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                                 OutlinedButton(
                                     onClick = onPlan,
                                     contentPadding = compactPadding,
-                                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                                    modifier = Modifier.weight(1f).heightIn(min = 42.dp),
                                 ) { Text("Plan route", style = MaterialTheme.typography.labelLarge, maxLines = 1) }
                                 OutlinedButton(
                                     onClick = onDeliver,
                                     contentPadding = compactPadding,
-                                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                                    modifier = Modifier.weight(1f).heightIn(min = 42.dp),
                                 ) { Text("Resume", style = MaterialTheme.typography.labelLarge, maxLines = 1) }
                                 OutlinedButton(
                                     onClick = onHome,
                                     contentPadding = compactPadding,
-                                    modifier = Modifier.weight(0.9f).heightIn(min = 44.dp),
+                                    modifier = Modifier.weight(0.9f).heightIn(min = 42.dp),
                                 ) { Text("Home", style = MaterialTheme.typography.labelLarge, maxLines = 1) }
                             }
                         } else {
-                            OutlinedButton(
-                                onClick = onHome,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
-                            ) { Text("Back to home", style = MaterialTheme.typography.titleSmall) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = onHome,
+                                    contentPadding = compactPadding,
+                                    modifier = Modifier.weight(0.85f).heightIn(min = 48.dp),
+                                ) { Text("Home", style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+                                Button(
+                                    enabled = !makingPdf,
+                                    onClick = ::draftEmail,
+                                    modifier = Modifier.weight(1.55f).heightIn(min = 48.dp),
+                                ) {
+                                    Icon(painter = painterResource(R.drawable.ic_mail), contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.size(8.dp))
+                                    Text(emailButtonLabel, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                            }
                         }
                     }
                 }
@@ -507,14 +660,67 @@ fun SummaryScreen(
                     }
                 }
             }
+            if (showFollowUpCard) {
+                item {
+                    val mowColors = MowTheme.colors
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "Follow-up & leftover meals",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = mowColors.dangerFg,
+                            )
+                            followUpRows.forEach { row ->
+                                val detail = listOfNotNull(
+                                    row.outcome?.label,
+                                    row.followUpNote?.takeIf { it.isNotBlank() },
+                                ).joinToString(" · ")
+                                Text(
+                                    "${row.number}. ${row.address}: $detail",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            if (hasUndelivered && followUpRows.none { it.outcome == DeliveryOutcome.SKIPPED }) {
+                                Text(
+                                    "If undelivered meals remain at the depot, note the team and call the Coordinator.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${ui.welfareNumber}")))
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) { Text("Call Welfare", maxLines = 1) }
+                                if (ui.coordinatorNumber.isNotBlank()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${ui.coordinatorNumber}")))
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier.weight(1f),
+                                    ) { Text("Coordinator", maxLines = 1) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if (ui.mapStops.isNotEmpty()) {
                 item {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Route map", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            RunMap(ui.mapStops, ui.depot, ui.routeLine, mapHandle)
+                            RunMap(ui.mapStops, ui.depot, ui.home, ui.routeLine, mapHandle)
                             Text(
-                                "Blue: to do · green: delivered · amber: no answer · red: could not deliver · grey: skipped",
+                                "Blue: to do · green: delivered · teal: left in cooler · amber: no answer · red: could not deliver · grey: skipped",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -559,6 +765,7 @@ private fun SummaryStopRow(row: SummaryRow) {
     val mowColors = MowTheme.colors
     val (bg, fg) = when (row.outcome) {
         DeliveryOutcome.DELIVERED -> mowColors.successBg to mowColors.successFg
+        DeliveryOutcome.LEFT_IN_COOLER -> mowColors.infoBg to mowColors.infoFg
         DeliveryOutcome.NO_ANSWER -> mowColors.warningBg to mowColors.warningFg
         DeliveryOutcome.FAILED, null -> mowColors.dangerBg to mowColors.dangerFg
         DeliveryOutcome.SKIPPED -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
@@ -581,6 +788,7 @@ private fun SummaryStopRow(row: SummaryRow) {
                 row.mealOutMinutes?.let { mins ->
                     add(if (row.mealLate) "meal out $mins min (late)" else "meal out $mins min")
                 }
+                row.followUpNote?.takeIf { it.isNotBlank() }?.let { add(it) }
             }.joinToString(" · ")
             if (meta.isNotEmpty()) {
                 Text(
@@ -610,21 +818,30 @@ private fun TimingLine(label: String, value: String) {
     }
 }
 
-/** Map of the run: numbered stops coloured by outcome, the depot, and the planned route line. */
+/** Map of the run: numbered stops coloured by outcome, depot/home endpoints, and the planned route line. */
 @OptIn(MapsComposeExperimentalApi::class)
 @Composable
-private fun RunMap(stops: List<MapStop>, depot: Pair<Double, Double>?, routeLine: String?, handle: MapHandle) {
+private fun RunMap(
+    stops: List<MapStop>,
+    depot: Pair<Double, Double>?,
+    home: Pair<Double, Double>?,
+    routeLine: String?,
+    handle: MapHandle,
+) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val mapsReady = remember(context) {
         runCatching { MapsInitializer.initialize(context.applicationContext) }.isSuccess
     }
-    val points = listOfNotNull(depot?.let { GmsLatLng(it.first, it.second) }) + stops.map { GmsLatLng(it.lat, it.lng) }
+    val points = listOfNotNull(
+        depot?.let { GmsLatLng(it.first, it.second) },
+        home?.let { GmsLatLng(it.first, it.second) },
+    ) + stops.map { GmsLatLng(it.lat, it.lng) }
     val camera = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(points.firstOrNull() ?: GmsLatLng(-36.8485, 174.7633), 12f)
     }
     var mapLoaded by remember { mutableStateOf(false) }
-    LaunchedEffect(points.size, mapLoaded) {
+    LaunchedEffect(points, mapLoaded) {
         if (!mapLoaded || points.isEmpty()) return@LaunchedEffect
         if (points.size == 1) {
             camera.move(CameraUpdateFactory.newLatLngZoom(points[0], 14f))
@@ -659,7 +876,7 @@ private fun RunMap(stops: List<MapStop>, depot: Pair<Double, Double>?, routeLine
         depot?.let { (lat, lng) ->
             Marker(
                 state = rememberUpdatedMarkerState(position = GmsLatLng(lat, lng)),
-                title = "Depot (start and end)",
+                title = if (home != null) "Depot (start)" else "Depot (start and end)",
                 icon = remember(mapsReady, mapLoaded) {
                     if (mapsReady || mapLoaded) {
                         runCatching {
@@ -667,6 +884,21 @@ private fun RunMap(stops: List<MapStop>, depot: Pair<Double, Double>?, routeLine
                         }.getOrNull() ?: BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
                     } else {
                         BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
+                    }
+                },
+            )
+        }
+        home?.let { (lat, lng) ->
+            Marker(
+                state = rememberUpdatedMarkerState(position = GmsLatLng(lat, lng)),
+                title = "Volunteer home (end)",
+                icon = remember(mapsReady, mapLoaded) {
+                    if (mapsReady || mapLoaded) {
+                        runCatching {
+                            numberedMarkerDescriptor("H", AndroidColor.parseColor("#0F766E"), false, density.density)
+                        }.getOrNull() ?: BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_CYAN)
+                    } else {
+                        BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_CYAN)
                     }
                 },
             )

@@ -54,6 +54,7 @@ object RunReportPdf {
     internal fun outcomeColor(outcome: DeliveryOutcome?): Int = Color.parseColor(
         when (outcome) {
             DeliveryOutcome.DELIVERED -> "#1E7E34"
+            DeliveryOutcome.LEFT_IN_COOLER -> "#0F766E"
             DeliveryOutcome.NO_ANSWER -> "#D97706"
             DeliveryOutcome.FAILED -> "#B91C1C"
             DeliveryOutcome.SKIPPED -> "#6B7280"
@@ -79,6 +80,32 @@ object RunReportPdf {
         var end = value.length
         while (end > 1 && paint.measureText(value, 0, end) + paint.measureText("…") > maxWidth) end--
         return value.substring(0, end) + "…"
+    }
+
+    /** Wraps [value] onto at most [maxLines] within [maxWidth], ellipsizing only the final line if needed. */
+    private fun wrap(value: String, paint: Paint, maxWidth: Float, maxLines: Int = 2): List<String> {
+        if (maxLines <= 1 || paint.measureText(value) <= maxWidth) {
+            return listOf(fit(value, paint, maxWidth))
+        }
+        val lines = ArrayList<String>(maxLines)
+        var rest = value.trim()
+        while (rest.isNotEmpty() && lines.size < maxLines - 1) {
+            if (paint.measureText(rest) <= maxWidth) {
+                lines.add(rest)
+                rest = ""
+                break
+            }
+            var split = rest.length
+            while (split > 1 && paint.measureText(rest, 0, split) > maxWidth) split--
+            val lastSpace = rest.lastIndexOf(' ', split)
+            if (lastSpace > 0) split = lastSpace
+            lines.add(rest.substring(0, split).trimEnd())
+            rest = rest.substring(split).trimStart()
+        }
+        if (rest.isNotEmpty()) {
+            lines.add(fit(rest, paint, maxWidth))
+        }
+        return lines
     }
 
     private class Pen(private val doc: PdfDocument) {
@@ -123,34 +150,69 @@ object RunReportPdf {
             val hasVolunteer = ui.volunteerName.isNotBlank() ||
                 ui.volunteerPhone.isNotBlank() ||
                 ui.volunteerEmail.isNotBlank()
-            val leftMaxW = 305f
+            val badgeSize = 28f
+            val textX = MARGIN + badgeSize + 9f
+            val leftMaxW = 310f - badgeSize - 9f
+            val brandRed = Color.parseColor("#C8102E")
 
-            canvas.drawText("Run report", MARGIN, y + 15f, titlePaint)
+            // Crisp Red Cross emblem badge (white rounded square + crimson cross).
+            val badgeRect = RectF(MARGIN, y + 2f, MARGIN + badgeSize, y + 2f + badgeSize)
+            canvas.drawRoundRect(badgeRect, 4f, 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            canvas.drawRoundRect(
+                badgeRect,
+                4f,
+                4f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.parseColor("#CBD5E1")
+                    style = Paint.Style.STROKE
+                    strokeWidth = 0.8f
+                },
+            )
+            val crossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = brandRed }
+            val cx = badgeRect.centerX()
+            val cy = badgeRect.centerY()
+            val halfArm = 8.5f
+            val halfThick = 2.7f
+            canvas.drawRect(cx - halfThick, cy - halfArm, cx + halfThick, cy + halfArm, crossPaint)
+            canvas.drawRect(cx - halfArm, cy - halfThick, cx + halfArm, cy + halfThick, crossPaint)
+
+            val brandPaint = text(7.8f, bold = true, color = brandRed)
+            canvas.drawText("NEW ZEALAND RED CROSS · MEALS ON WHEELS", textX, y + 9f, brandPaint)
+            canvas.drawText("Delivery run report", textX, y + 24f, titlePaint)
             val routeLine = listOfNotNull(ui.routeTitle, ui.sheetDate)
                 .joinToString(" · ")
                 .ifBlank { "Route not read" }
-            canvas.drawText(fit(routeLine, mutedPaint, leftMaxW), MARGIN, y + 30f, mutedPaint)
+            canvas.drawText(fit(routeLine, mutedPaint, leftMaxW), textX, y + 37f, mutedPaint)
 
-            val volMaxW = usableW - leftMaxW - 12f
+            val volMaxW = usableW - 310f - 12f
             if (hasVolunteer) {
                 val volTitle = if (ui.volunteerName.isNotBlank()) {
                     "Volunteer: ${ui.volunteerName.trim()}"
                 } else {
                     "Volunteer contact"
                 }
-                canvas.drawText(fit(volTitle, boldRight, volMaxW), rightEdge, y + 14f, boldRight)
+                canvas.drawText(fit(volTitle, boldRight, volMaxW), rightEdge, y + 16f, boldRight)
                 val contact = listOf(ui.volunteerPhone.trim(), ui.volunteerEmail.trim())
                     .filter { it.isNotEmpty() }
                     .joinToString(" · ")
                 if (contact.isNotEmpty()) {
-                    canvas.drawText(fit(contact, mutedRight, volMaxW), rightEdge, y + 28f, mutedRight)
+                    canvas.drawText(fit(contact, mutedRight, volMaxW), rightEdge, y + 30f, mutedRight)
                 }
             } else {
-                canvas.drawText("Volunteer: not set in Settings", rightEdge, y + 14f, mutedRight)
+                canvas.drawText("Volunteer: not set in Settings", rightEdge, y + 16f, mutedRight)
             }
 
-            val dividerY = y + 39f
-            canvas.drawLine(MARGIN, dividerY, rightEdge, dividerY, dividerPaint)
+            val dividerY = y + 46f
+            canvas.drawLine(
+                MARGIN,
+                dividerY,
+                rightEdge,
+                dividerY,
+                Paint().apply {
+                    color = brandRed
+                    strokeWidth = 1.2f
+                },
+            )
             return dividerY + 10f
         }
 
@@ -215,7 +277,7 @@ object RunReportPdf {
                 }
                 rightY += MAP_H + 10f
                 canvas.drawText(
-                    fit("Blue: to do · green: delivered · amber: no answer · red: failed · grey: skipped", legendPaint, mapW),
+                    fit("Blue: to do · green: delivered · teal: cooler · amber: no answer · red: failed · grey: skipped", legendPaint, mapW),
                     mapX,
                     rightY,
                     legendPaint,
@@ -232,8 +294,10 @@ object RunReportPdf {
             canvas.drawRect(rect, Paint().apply { color = Color.parseColor("#F1F5F9") })
             val route = ui.routeLine?.let { RoutePolyline.decode(it) }.orEmpty()
             val depot = ui.depot
+            val home = ui.home
             val all = buildList {
                 depot?.let { add(it.first to it.second) }
+                home?.let { add(it.first to it.second) }
                 ui.mapStops.forEach { add(it.lat to it.lng) }
                 route.forEach { add(it.lat to it.lng) }
             }
@@ -254,6 +318,11 @@ object RunReportPdf {
                 val c = project(lat, lng)
                 canvas.drawRect(c.x - 7f, c.y - 7f, c.x + 7f, c.y + 7f, Paint().apply { color = Color.parseColor("#1E7E34") })
                 canvas.drawText("D", c.x, c.y + 3f, text(8f, bold = true, color = Color.WHITE, align = Paint.Align.CENTER))
+            }
+            home?.let { (lat, lng) ->
+                val c = project(lat, lng)
+                canvas.drawRect(c.x - 7f, c.y - 7f, c.x + 7f, c.y + 7f, Paint().apply { color = Color.parseColor("#0F766E") })
+                canvas.drawText("H", c.x, c.y + 3f, text(8f, bold = true, color = Color.WHITE, align = Paint.Align.CENTER))
             }
             val markerText = text(8f, bold = true, color = Color.WHITE, align = Paint.Align.CENTER)
             ui.mapStops.forEach { stop ->
@@ -292,51 +361,78 @@ object RunReportPdf {
             canvas.drawText("Stops", MARGIN, y + 9f, headingPaint)
             y += 16f
 
-            val cols = Columns()
+            val cols = Columns(MARGIN, rightEdge)
             val headerPaint = text(8.5f, bold = true, color = ink)
-            drawRow(cols, y, "#", "Address", "Outcome", "Drop", "From pickup", "Since last", "Meal out", headerPaint)
+            drawRow(cols, y, "#", "Address", listOf("Outcome"), "Drop", "From pickup", "Since last", "Meal out", headerPaint)
             y += 15f
             canvas.drawLine(MARGIN, y, rightEdge, y, dividerPaint)
             y += 3f
 
             if (rows.isEmpty()) return
             val availableH = (PAGE_H - MARGIN - y).coerceAtLeast(40f)
-            val rowH = min(16f, availableH / rows.size)
-            val textSize = (rowH * 0.54f).coerceIn(6.4f, 8.6f)
+            val baseRowH = min(16f, availableH / rows.size)
+            val textSize = (baseRowH * 0.54f).coerceIn(6.4f, 8.6f)
+            val lineStep = textSize + 2.5f
             val rowPaint = text(textSize, color = ink)
             val zebraPaint = Paint().apply { color = zebraColor }
 
+            val outcomesPerRow = rows.map { row ->
+                val baseLabel = row.outcome?.label ?: "To do"
+                val extraParts = row.followUpNote
+                    ?.split("·")
+                    ?.map { it.trim() }
+                    ?.filter { it.isNotEmpty() }
+                    ?.filterNot {
+                        row.outcome == DeliveryOutcome.LEFT_IN_COOLER &&
+                            it.equals("Not sighted", ignoreCase = true)
+                    }
+                    .orEmpty()
+                val text = if (extraParts.isEmpty()) baseLabel else "$baseLabel · ${extraParts.joinToString(" · ")}"
+                wrap(text, rowPaint, cols.outcomeWidth, maxLines = 2)
+            }
+            val extraLinesNeeded = outcomesPerRow.sumOf { (it.size - 1).coerceAtLeast(0) }
+            val allowWrappedOutcome = rows.size * baseRowH + extraLinesNeeded * lineStep <= availableH
+
             rows.forEachIndexed { idx, row ->
+                val outcomeLines = if (allowWrappedOutcome) {
+                    outcomesPerRow[idx]
+                } else {
+                    listOf(fit(outcomesPerRow[idx].joinToString(" "), rowPaint, cols.outcomeWidth))
+                }
+                val rowH = baseRowH + (outcomeLines.size - 1) * lineStep
                 if (idx % 2 == 1) {
                     canvas.drawRect(MARGIN, y, rightEdge, y + rowH, zebraPaint)
                 }
                 val meal = row.mealOutMinutes?.let { "$it min" + if (row.mealLate) " (late)" else "" } ?: "-"
                 drawRow(
                     c = cols,
-                    rowY = y + (rowH - textSize) * 0.25f,
+                    rowY = y + (baseRowH - textSize) * 0.25f,
                     number = row.number.toString(),
                     address = row.address,
-                    outcome = row.outcome?.label ?: "To do",
+                    outcomeLines = outcomeLines,
                     drop = row.recordedAtTime ?: "-",
                     fromPickup = row.fromPickupMinutes?.let { "$it min" } ?: "-",
                     since = row.sincePreviousMinutes?.let { "+$it" } ?: "-",
                     meal = meal,
                     paint = rowPaint,
                     late = row.mealLate,
+                    lineStep = lineStep,
                 )
                 y += rowH
             }
         }
 
-        private class Columns {
-            val number = MARGIN + 2f
-            val address = MARGIN + 20f
-            val outcome = 252f
-            val drop = 332f
-            val fromPickup = 370f
-            val since = 428f
-            val meal = 482f
-            val addressWidth = outcome - address - 6f
+        private class Columns(margin: Float, private val rightEdge: Float) {
+            val number = margin + 2f
+            val address = margin + 18f
+            val outcome = 210f
+            val drop = 372f
+            val fromPickup = 406f
+            val since = 462f
+            val meal = 510f
+            val addressWidth = outcome - address - 8f
+            val outcomeWidth = drop - outcome - 10f
+            val mealWidth get() = rightEdge - meal
         }
 
         private fun drawRow(
@@ -344,23 +440,26 @@ object RunReportPdf {
             rowY: Float,
             number: String,
             address: String,
-            outcome: String,
+            outcomeLines: List<String>,
             drop: String,
             fromPickup: String,
             since: String,
             meal: String,
             paint: Paint,
             late: Boolean = false,
+            lineStep: Float = paint.textSize + 2.5f,
         ) {
             val baseline = rowY + paint.textSize + 1f
             canvas.drawText(number, c.number, baseline, paint)
             canvas.drawText(fit(address, paint, c.addressWidth), c.address, baseline, paint)
-            canvas.drawText(fit(outcome, paint, c.drop - c.outcome - 4f), c.outcome, baseline, paint)
+            outcomeLines.forEachIndexed { idx, line ->
+                canvas.drawText(line, c.outcome, baseline + idx * lineStep, paint)
+            }
             canvas.drawText(drop, c.drop, baseline, paint)
             canvas.drawText(fit(fromPickup, paint, c.since - c.fromPickup - 4f), c.fromPickup, baseline, paint)
             canvas.drawText(fit(since, paint, c.meal - c.since - 4f), c.since, baseline, paint)
             val mealPaint = if (late) Paint(paint).apply { color = lateRed } else paint
-            canvas.drawText(fit(meal, mealPaint, rightEdge - c.meal), c.meal, baseline, mealPaint)
+            canvas.drawText(fit(meal, mealPaint, c.mealWidth), c.meal, baseline, mealPaint)
         }
     }
 }

@@ -4,8 +4,8 @@ import kotlinx.serialization.Serializable
 
 enum class OrderMode { OPTIMISED, MY_USUAL, SHEET, CUSTOM }
 
-/** How the route ends. LOOP_TO_START plans a return to the start; LAST_STOP stops at the final delivery. */
-enum class EndOption { LOOP_TO_START, LAST_STOP }
+/** How the route ends. LOOP_TO_START returns to the depot; LAST_STOP stops at the final delivery; RETURN_HOME ends at the volunteer's home. */
+enum class EndOption { LOOP_TO_START, LAST_STOP, RETURN_HOME }
 
 /** One leg of the route. Legs are between consecutive points: start, each stop, and the end when looping. */
 @Serializable

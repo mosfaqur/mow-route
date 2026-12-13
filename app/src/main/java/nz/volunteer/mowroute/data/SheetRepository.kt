@@ -16,11 +16,12 @@ import nz.volunteer.mowroute.parser.sheet.SheetJson
 /** A stop with the key used everywhere else (its address key). */
 data class RouteStop(val key: String, val stop: Stop)
 
-/** Outcome and timing captured at a drop-off point. */
+/** Outcome, timing, and optional follow-up note captured at a drop-off point. */
 data class DeliveryRecord(
     val outcome: DeliveryOutcome,
     val recordedAt: Long,
     val mealOutMinutes: Int?,
+    val followUpNote: String? = null,
 )
 
 /** Saves and loads review runs. Logs nothing: rows hold client data. */
@@ -130,6 +131,7 @@ class SheetRepository private constructor(
                     outcome = DeliveryOutcome.valueOf(it.outcome),
                     recordedAt = it.recordedAt,
                     mealOutMinutes = it.mealOutMinutes,
+                    followUpNote = it.followUpNote,
                 )
             }
         }
@@ -140,8 +142,9 @@ class SheetRepository private constructor(
         outcome: DeliveryOutcome,
         now: Long,
         mealOutMinutes: Int? = null,
+        followUpNote: String? = null,
     ) {
-        dao.putDelivery(DeliveryEntity(runId, stopKey, outcome.name, now, mealOutMinutes))
+        dao.putDelivery(DeliveryEntity(runId, stopKey, outcome.name, now, mealOutMinutes, followUpNote?.trim()?.takeIf { it.isNotEmpty() }))
     }
 
     /** Undoes the most recent outcome of the run. Returns the stop key it cleared, or null when there was none. */
@@ -206,6 +209,7 @@ class SheetRepository private constructor(
                         SheetDatabase.MIGRATION_2_3,
                         SheetDatabase.MIGRATION_3_4,
                         SheetDatabase.MIGRATION_4_5,
+                        SheetDatabase.MIGRATION_5_6,
                     ).build()
                     SheetRepository(db.sheetDao(), appCtx).also { instance = it }
                 }

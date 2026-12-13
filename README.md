@@ -1,20 +1,20 @@
 # MOW Route
 
-An unofficial, personal Android tool for a Meals on Wheels delivery volunteer. It scans the printed delivery sheet on the phone, reads it on the device, lets you check the result, plans the route, and records each delivery as you drive.
+An Android route and delivery companion for New Zealand Red Cross – Meals on Wheels volunteers. It scans the printed delivery sheet on the phone, reads it on the device, lets you check the result, plans the route, and records each delivery as you drive.
 
-**Not a Red Cross app.** It uses no Red Cross name or logo.
+*Volunteer-built internal app for Meals on Wheels runs.*
 
 ## What it does
 
-1. **Scan**: scan 1 to 3 pages of the printed sheet with the ML Kit document scanner. Text is read on the phone. The scan images are deleted once they are read.
+1. **Scan**: scan 1 to 3 pages of the printed sheet with the ML Kit document scanner. Text is read on the phone. The scan images are deleted once they are read. (In debug builds, synthetic test-image loading lives under **Settings → Debug tools**.)
 2. **Review**: check the clients, stops, meals, labels and flags. Struck-through handwriting is shown and never stored unless you keep it. Totals are checked against the sheet's footer after every edit.
-3. **Plan**: find a pin for each address (Google Places), then calculate a route (Google Routes) in one of four orders: optimised, my usual, sheet order, or custom. View the map full screen and end at the depot or at the last stop.
-4. **Deliver**: one stop at a time, with navigation, the address read aloud, a welfare line button, large meal badges, a persistent meal timer, and a sticky outcome bar locked while moving above 10 km/h. An ongoing notification shows the next stop. Supports light and dark high-contrast themes.
-5. **Summary**: run and drop-off timing (hub pickup time, per-stop timestamps, gaps), colour-coded route map, copy/share text, and a single-page A4 PDF report named `<delivery-date>-<route-name>.pdf` with optional volunteer contact details from Settings.
+3. **Plan**: find a pin for each address (Google Places), then calculate a route (Google Routes) using compact side-by-side **Order** (`Optimised`, `My usual`, `Sheet order`, `Custom`) and **Ends** (`Depot`, `Last stop`, `Home`) dropdowns. View the map full screen and move pins by tap or drag.
+4. **Deliver**: one stop at a time, with navigation, the address read aloud, a welfare line button, large meal badges, a persistent meal timer, a 1:30 PM cutoff warning, quick follow-up flags (`Not sighted`, `Client unwell`, `Hard to find`, `Meals short`), and a sticky outcome bar (`Delivered`, `Left in cooler (not sighted)`, `No answer`, `Can't deliver`, `Skip`) locked while moving above 10 km/h. An ongoing notification shows the next stop. Supports red & slate light and dark high-contrast themes.
+5. **Summary**: run and drop-off timing (hub pickup time, per-stop timestamps, gaps), follow-up / leftover meal alerts with quick dial, colour-coded route map, copy/share text, one-tap Gmail PDF draft, and a single-page A4 PDF report named `<delivery-date>-<route-name>.pdf` with optional volunteer contact details from Settings.
 
 ## Snapshots
 
-*All snapshots below use synthetic test data (`Testville`) and a stand-in depot address — no real client information is included.*
+*All snapshots below use synthetic test data (`Testville`), stand-in contact details, and a synthetic map — no real client or volunteer information is included.*
 
 <table>
   <tr>
@@ -37,7 +37,7 @@ An unofficial, personal Android tool for a Meals on Wheels delivery volunteer. I
 - Only address strings (and the coordinates that come back) go to Google, for the Places and Routes calls. The depot address is sent the same way. Nothing else leaves the phone.
 - No analytics, crash-reporting, or advertising SDKs.
 - `android:allowBackup="false"`, and the data extraction rules exclude everything from cloud backup and device transfer.
-- Sheets, open or finished, are **deleted 30 days** after they were last changed. Change this in Settings (1 to 365 days). You can also delete all stored sheets from Settings, or one sheet from its Summary.
+- Sheets, open or finished, are **deleted 15 days** after they were last changed. Change this in Settings (1 to 365 days). You can also delete all stored sheets from Settings, or one sheet from its Summary.
 - Release builds never log client data. Debug builds may, behind `BuildConfig.DEBUG`. The debug test-image button and the OCR dumps exist only in debug builds.
 
 ## Cost safety
@@ -67,7 +67,7 @@ export ANDROID_HOME=/path/to/android-sdk     # or set sdk.dir in local.propertie
    ```sh
    ./gradlew installDebug
    ```
-5. Run the unit tests (the parser has 61 JVM tests, and the real-sheet tests skip when the git-ignored photo dumps are absent):
+5. Run the unit tests (the parser has 64 JVM tests, and the real-sheet tests skip when the git-ignored photo dumps are absent):
    ```sh
    ./gradlew test
    ```

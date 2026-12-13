@@ -73,7 +73,7 @@ class DeliveryRulesTest {
             pickedUpTime = "11:24",
             totalFromPickupMinutes = 65,
             volunteerName = "Alex Volunteer",
-            volunteerEmail = "alex@example.org",
+            volunteerEmail = "alex.volunteer",
             volunteerPhone = "021 555 0199",
             rows = listOf(
                 SummaryRow(
@@ -106,8 +106,9 @@ class DeliveryRulesTest {
                 ),
             ),
         )
+        assertTrue(text.contains("New Zealand Red Cross – Meals on Wheels"))
         assertTrue(text.contains("Meals run: H4 - KEA - Avondale"))
-        assertTrue(text.contains("Volunteer: Alex Volunteer · 021 555 0199 · alex@example.org"))
+        assertTrue(text.contains("Volunteer: Alex Volunteer · 021 555 0199 · alex.volunteer"))
         assertTrue(text.contains("Picked up: 11:24"))
         assertTrue(text.contains("Total from pickup: 65 min"))
         assertTrue(text.contains("Stops: 2 of 3 recorded"))
@@ -131,5 +132,69 @@ class DeliveryRulesTest {
             "run-7.pdf",
             DeliveryRules.reportFileName(null, "   ", 7L),
         )
+    }
+
+    @Test
+    fun cutoffTimeCalculationAndFollowUpFormatting() {
+        assertEquals(13 to 30, DeliveryRules.parseCutoffTime("13:30"))
+        assertNull(DeliveryRules.parseCutoffTime("25:00"))
+        assertEquals(15, DeliveryRules.minutesToCutoff(13, 15))
+        assertEquals(0, DeliveryRules.minutesToCutoff(13, 30))
+        assertEquals(-12, DeliveryRules.minutesToCutoff(13, 42))
+        assertEquals("1:30 PM", DeliveryRules.formatCutoff12h(13, 30))
+        assertEquals(
+            "Not sighted · Client unwell · Left in grey chilly bin",
+            DeliveryRules.formatFollowUpNote(
+                setOf(
+                    nz.volunteer.mowroute.parser.delivery.FollowUpTag.UNWELL,
+                    nz.volunteer.mowroute.parser.delivery.FollowUpTag.NOT_SIGHTED,
+                ),
+                "  Left in grey chilly bin ",
+            ),
+        )
+    }
+
+    @Test
+    fun reportEmailFormatsSubjectAndBody() {
+        assertEquals(
+            "New Zealand Red Cross – Meals on Wheels run report – H4 - KEA - Avondale (Monday 7 December 2026)",
+            nz.volunteer.mowroute.parser.delivery.RunReportEmail.subject("H4 - KEA - Avondale", "Monday 7 December 2026"),
+        )
+        assertEquals(
+            "New Zealand Red Cross – Meals on Wheels run report",
+            nz.volunteer.mowroute.parser.delivery.RunReportEmail.subject(null, "  "),
+        )
+        val body = nz.volunteer.mowroute.parser.delivery.RunReportEmail.body(
+            recipientName = "Sam Coordinator",
+            recipientRole = "Run Coordinator",
+            routeTitle = "H4 - KEA - Avondale",
+            sheetDate = "Monday 7 December 2026",
+            tally = linkedMapOf("Delivered" to 2, "Left in cooler (not sighted)" to 1, "No answer" to 1, "Skipped" to 0),
+            maxMealOutMinutes = 18,
+            pickedUpTime = "11:24",
+            lastDropTime = "12:05",
+            totalMinutes = 41,
+            volunteerName = "Alex Volunteer",
+            volunteerPhone = "021 555 0100",
+            volunteerEmail = null,
+            rows = listOf(
+                SummaryRow(
+                    number = 2,
+                    address = "1 Example Street",
+                    outcome = DeliveryOutcome.LEFT_IN_COOLER,
+                    clientIds = listOf("1111"),
+                    followUpNote = "Not sighted",
+                ),
+            ),
+        )
+        assertTrue(body.startsWith("Hi Sam,"))
+        assertTrue(body.contains("- Delivered: 2"))
+        assertTrue(body.contains("- Left in cooler (not sighted): 1"))
+        assertTrue(!body.contains("Skipped"))
+        assertTrue(body.contains("Max meal out: 18 min"))
+        assertTrue(body.contains("Follow-up / unsighted:"))
+        assertTrue(body.contains("Stop 2 (1 Example Street [1111])"))
+        assertTrue(body.contains("Alex Volunteer"))
+        assertTrue(body.contains("Prepared for Sam Coordinator (Run Coordinator)"))
     }
 }

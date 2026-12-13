@@ -112,9 +112,26 @@ class RouteRulesTest {
     }
 
     @Test
-    fun lastStopEndDropsTheReturnLeg() {
+    fun lastStopEndDropsTheReturnLegWhileLoopAndReturnHomeKeepIt() {
         val legs = listOf(RouteLeg(1000, 120), RouteLeg(2000, 300), RouteLeg(5000, 600))
         assertEquals(3000 to 420, RouteTotals.summarise(legs, EndOption.LAST_STOP, hasLoopLeg = true))
         assertEquals(8000 to 1020, RouteTotals.summarise(legs, EndOption.LOOP_TO_START, hasLoopLeg = true))
+        assertEquals(8000 to 1020, RouteTotals.summarise(legs, EndOption.RETURN_HOME, hasLoopLeg = true))
+    }
+
+    @Test
+    fun runPlanWithReturnHomeRoundTripsThroughJson() {
+        val plan = RunPlan(
+            mode = OrderMode.OPTIMISED,
+            endOption = EndOption.RETURN_HOME,
+            order = listOf("a", "b"),
+            encodedPolyline = null,
+            legs = listOf(RouteLeg(1000, 120), RouteLeg(2000, 300), RouteLeg(4000, 500)),
+            source = PlanSource.ROUTES_API,
+        )
+        val encoded = nz.volunteer.mowroute.parser.sheet.SheetJson.encodePlan(plan)
+        val decoded = nz.volunteer.mowroute.parser.sheet.SheetJson.decodePlan(encoded)
+        assertEquals(EndOption.RETURN_HOME, decoded.endOption)
+        assertEquals(7000 to 920, RouteTotals.summarise(decoded.legs, decoded.endOption, hasLoopLeg = true))
     }
 }

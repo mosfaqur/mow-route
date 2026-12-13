@@ -31,12 +31,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -65,6 +72,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.delay
 import nz.volunteer.mowroute.R
@@ -74,6 +84,7 @@ import nz.volunteer.mowroute.data.RouteStop
 import nz.volunteer.mowroute.delivery.DeliveryService
 import nz.volunteer.mowroute.parser.delivery.DeliveryOutcome
 import nz.volunteer.mowroute.parser.delivery.DeliveryRules
+import nz.volunteer.mowroute.parser.delivery.FollowUpTag
 import nz.volunteer.mowroute.parser.sheet.Client
 import nz.volunteer.mowroute.parser.sheet.Flag
 import nz.volunteer.mowroute.ui.theme.MowTheme
@@ -127,10 +138,10 @@ fun DeliveryScreen(
         }
     }
 
-    // Refreshes the meal timer every 30 seconds while it runs.
+    // Refreshes the meal timer and delivery cutoff clock every 30 seconds.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(ui.mealStartedAt) {
-        while (ui.mealStartedAt != null) {
+    LaunchedEffect(Unit) {
+        while (true) {
             now = System.currentTimeMillis()
             delay(30_000)
         }
@@ -138,8 +149,14 @@ fun DeliveryScreen(
 
     var confirmFinish by remember { mutableStateOf(false) }
     var confirmResetMeal by remember { mutableStateOf(false) }
+    var editingNote by remember { mutableStateOf(false) }
+    var noteDraftDialog by remember { mutableStateOf("") }
     val done = ui.stops.count { it.key in ui.outcomes }
     val next = ui.next
+    val cutoffPair = remember(settings) { DeliveryRules.parseCutoffTime(settings.cutoffTime) ?: (13 to 30) }
+    val localTime = remember(now) { Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalTime() }
+    val minsToCutoff = DeliveryRules.minutesToCutoff(localTime.hour, localTime.minute, cutoffPair.first, cutoffPair.second)
+    val cutoffLabel = DeliveryRules.formatCutoff12h(cutoffPair.first, cutoffPair.second)
 
     Scaffold(
         topBar = {
@@ -204,6 +221,42 @@ fun DeliveryScreen(
                     }
                 }
             } else {
+                if (minsToCutoff <= DeliveryRules.CUTOFF_WARNING_WINDOW_MINUTES) {
+                    item {
+                        val mowColors = MowTheme.colors
+                        val past = minsToCutoff <= 0
+                        Card(
+                            Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (past) mowColors.dangerBg else mowColors.warningBg,
+                            ),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    if (past) {
+                                        "Past $cutoffLabel cutoff — stop and call ${settings.welfareNumber}."
+                                    } else {
+                                        "$minsToCutoff min until $cutoffLabel cutoff."
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (past) mowColors.dangerFg else mowColors.warningFg,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (past) {
+                                    TextButton(onClick = { dialWelfare(context, settings.welfareNumber) }) {
+                                        Text("Call")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 item {
                     CurrentStopCard(
                         stopNumber = done + 1,
@@ -216,6 +269,18 @@ fun DeliveryScreen(
                             speaker[0]?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "stop-address")
                         },
                         onCall = { dialWelfare(context, settings.welfareNumber) },
+                    )
+                }
+
+                item {
+                    FollowUpCard(
+                        selectedTags = ui.draftFollowUpTags,
+                        note = ui.draftNote,
+                        onToggleTag = vm::toggleFollowUpTag,
+                        onEditNote = {
+                            noteDraftDialog = ui.draftNote
+                            editingNote = true
+                        },
                     )
                 }
 
@@ -270,6 +335,34 @@ fun DeliveryScreen(
                     TextButton(onClick = { confirmResetMeal = false; vm.clearMealTimer() }) { Text("Clear") }
                     TextButton(onClick = { confirmResetMeal = false }) { Text("Keep") }
                 }
+            },
+        )
+    }
+
+    if (editingNote) {
+        AlertDialog(
+            onDismissRequest = { editingNote = false },
+            title = { Text("Stop follow-up note") },
+            text = {
+                OutlinedTextField(
+                    value = noteDraftDialog,
+                    onValueChange = { noteDraftDialog = it },
+                    label = { Text("Note for welfare / coordinator") },
+                    singleLine = false,
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.setDraftNote(noteDraftDialog)
+                        editingNote = false
+                    },
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingNote = false }) { Text("Cancel") }
             },
         )
     }
@@ -538,7 +631,7 @@ private fun ClientStopSection(client: Client) {
             ) {
                 client.meals.forEach { meal ->
                     Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
                         shape = RoundedCornerShape(10.dp),
                     ) {
                         Text(
@@ -546,7 +639,7 @@ private fun ClientStopSection(client: Client) {
                             fontSize = 24.sp,
                             lineHeight = 28.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
@@ -604,6 +697,62 @@ private fun ClientStopSection(client: Client) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FollowUpCard(
+    selectedTags: Set<FollowUpTag>,
+    note: String,
+    onToggleTag: (FollowUpTag) -> Unit,
+    onEditNote: () -> Unit,
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Follow-up flags (optional)",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = onEditNote,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier.heightIn(min = 32.dp),
+                ) {
+                    Text(if (note.isBlank()) "+ Add note" else "Edit note")
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val chipColors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                FollowUpTag.values().forEach { tag ->
+                    FilterChip(
+                        selected = tag in selectedTags,
+                        onClick = { onToggleTag(tag) },
+                        colors = chipColors,
+                        label = { Text(tag.label, style = MaterialTheme.typography.labelMedium) },
+                    )
+                }
+            }
+            if (note.isNotBlank()) {
+                Text(
+                    "Note: $note",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun OutcomeBottomBar(
     enabled: Boolean,
@@ -617,12 +766,37 @@ private fun OutcomeBottomBar(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Button(
-                onClick = { onOutcome(DeliveryOutcome.DELIVERED) },
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+            val compactPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Delivered", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Button(
+                    onClick = { onOutcome(DeliveryOutcome.DELIVERED) },
+                    enabled = enabled,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF15803D),
+                        contentColor = Color.White,
+                    ),
+                    contentPadding = compactPadding,
+                    modifier = Modifier.weight(1.1f).heightIn(min = 54.dp),
+                ) {
+                    Text("Delivered", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+                FilledTonalButton(
+                    onClick = { onOutcome(DeliveryOutcome.LEFT_IN_COOLER) },
+                    enabled = enabled,
+                    contentPadding = compactPadding,
+                    modifier = Modifier.weight(1f).heightIn(min = 54.dp),
+                ) {
+                    Text(
+                        "Left in cooler\n(not sighted)",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -633,7 +807,7 @@ private fun OutcomeBottomBar(
                     onClick = { onOutcome(DeliveryOutcome.NO_ANSWER) },
                     enabled = enabled,
                     contentPadding = secondaryPadding,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 46.dp),
                 ) {
                     Text("No answer", style = MaterialTheme.typography.labelLarge, maxLines = 2, textAlign = TextAlign.Center)
                 }
@@ -641,7 +815,7 @@ private fun OutcomeBottomBar(
                     onClick = { onOutcome(DeliveryOutcome.FAILED) },
                     enabled = enabled,
                     contentPadding = secondaryPadding,
-                    modifier = Modifier.weight(1.1f).heightIn(min = 48.dp),
+                    modifier = Modifier.weight(1.1f).heightIn(min = 46.dp),
                 ) {
                     Text("Can't deliver", style = MaterialTheme.typography.labelLarge, maxLines = 2, textAlign = TextAlign.Center)
                 }
@@ -649,7 +823,7 @@ private fun OutcomeBottomBar(
                     onClick = { onOutcome(DeliveryOutcome.SKIPPED) },
                     enabled = enabled,
                     contentPadding = secondaryPadding,
-                    modifier = Modifier.weight(0.75f).heightIn(min = 48.dp),
+                    modifier = Modifier.weight(0.75f).heightIn(min = 46.dp),
                 ) {
                     Text("Skip", style = MaterialTheme.typography.labelLarge, maxLines = 2, textAlign = TextAlign.Center)
                 }

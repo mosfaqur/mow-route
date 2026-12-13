@@ -110,6 +110,8 @@ data class DeliveryEntity(
     val recordedAt: Long,
     /** Whole minutes the meals had been out since the run's meal timer started, or null if timer wasn't active. */
     val mealOutMinutes: Int? = null,
+    /** Optional follow-up tags or short driver note (e.g. unsighted, unwell, hard to find). Added in version 6. */
+    val followUpNote: String? = null,
 )
 
 @Dao
@@ -193,7 +195,7 @@ abstract class SheetDao {
     }
 }
 
-@Database(entities = [RunEntity::class, StopEntity::class, LocationEntity::class, DeliveryEntity::class], version = 5, exportSchema = false)
+@Database(entities = [RunEntity::class, StopEntity::class, LocationEntity::class, DeliveryEntity::class], version = 6, exportSchema = false)
 abstract class SheetDatabase : RoomDatabase() {
     abstract fun sheetDao(): SheetDao
 
@@ -234,6 +236,13 @@ abstract class SheetDatabase : RoomDatabase() {
         val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `runs` ADD COLUMN `pickedUpAt` INTEGER")
+            }
+        }
+
+        /** Adds optional follow-up notes to each recorded stop. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `deliveries` ADD COLUMN `followUpNote` TEXT")
             }
         }
     }

@@ -1,7 +1,9 @@
 package nz.volunteer.mowroute.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -46,7 +49,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import nz.volunteer.mowroute.BuildConfig
 import nz.volunteer.mowroute.R
 import nz.volunteer.mowroute.data.RecentRun
 import nz.volunteer.mowroute.data.RunEntity
@@ -63,7 +65,6 @@ fun HomeScreen(
     sheets: List<RecentRun>,
     onOpenSheet: (RunEntity) -> Unit,
     onScan: () -> Unit,
-    onLoadTestImages: () -> Unit,
     onDeleteSheet: (RunEntity) -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -76,18 +77,34 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                        .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    Surface(
+                        color = Color.White,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.size(42.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_red_cross),
+                                contentDescription = null,
+                                tint = Color(0xFFC8102E),
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
+                    }
                     Column(Modifier.weight(1f)) {
                         Text(
                             "MOW Route",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
                             modifier = Modifier.semantics { heading() },
                         )
                         Text(
-                            "Unofficial volunteer tool. Not a Red Cross app.",
+                            "New Zealand Red Cross · Meals on Wheels",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -117,19 +134,6 @@ fun HomeScreen(
                     modifier = BigButtonModifier.semantics { contentDescription = "Scan delivery sheet" },
                 ) {
                     Text("Scan delivery sheet", style = MaterialTheme.typography.titleLarge)
-                }
-            }
-            if (BuildConfig.DEBUG) {
-                item {
-                    OutlinedButton(
-                        onClick = onLoadTestImages,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .semantics { contentDescription = "Load test images" },
-                    ) {
-                        Text("Load test images (debug)", style = MaterialTheme.typography.labelLarge)
-                    }
                 }
             }
 

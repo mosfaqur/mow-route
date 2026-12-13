@@ -50,14 +50,19 @@ data class PlanUiState(
     /** Stop keys in the order shown. */
     val order: List<String> = emptyList(),
     val depotText: String = "",
+    val homeText: String = "",
     val busy: String? = null,
     val message: String? = null,
 ) {
     val depotLocation: LocationEntity? get() = locations[depotKey(depotText)]
+    val homeLocation: LocationEntity? get() = locations[homeKey(homeText)]
 }
 
 /** Cache key for the depot. Its own namespace, so it can never collide with a stop's address key. */
 fun depotKey(text: String): String = "depot:" + text.trim().lowercase()
+
+/** Cache key for the volunteer's home address, isolated from stops and the depot. */
+fun homeKey(text: String): String = "home:" + text.trim().lowercase()
 
 /**
  * Plans the route for one run. Pins are found with Places, at most four at a time. Each route action makes at
@@ -84,8 +89,9 @@ class PlanViewModel(
             val draft = repository.loadDraft(runId)
             val plan = repository.loadPlan(runId)
             val depot = depotStore.load()
+            val home = depotStore.loadHome()
             val keys = draft?.let { stopKeys(it) }.orEmpty()
-            val locations = repository.locations(keys + depotKey(depot))
+            val locations = repository.locations(keys + depotKey(depot) + homeKey(home))
             _state.value = PlanUiState(
                 loaded = true,
                 draft = draft,
@@ -95,21 +101,30 @@ class PlanViewModel(
                 endOption = plan?.endOption ?: EndOption.LOOP_TO_START,
                 order = reconcileOrder(plan?.order.orEmpty(), keys),
                 depotText = depot,
+                homeText = home,
             )
         }
     }
 
     fun dismissMessage() = _state.update { it.copy(message = null) }
 
-    // Depot
+    // Depot & home (edited in Settings; refreshed when returning to Plan)
 
-    fun setDepot(text: String) {
-        depotStore.save(text)
-        _state.update { it.copy(depotText = text.trim(), message = null) }
+    fun reloadAddresses() {
+        val current = _state.value
+        val depot = depotStore.load()
+        val home = depotStore.loadHome()
+        val depotChanged = depot != current.depotText
+        val homeChanged = home != current.homeText
+        if (!depotChanged && !homeChanged) return
+        _state.update { it.copy(depotText = depot, homeText = home, message = null) }
         refreshLocations()
+        if (depotChanged || (current.endOption == EndOption.RETURN_HOME && homeChanged)) {
+            markStale()
+        }
     }
 
-    /** Looks up pins for stops and the depot that have no cached location yet. One Places call per address. */
+    /** Looks up pins for stops, depot, and (when used) home that have no cached location yet. One Places call per address. */
     fun locate() {
         val current = _state.value
         val draft = current.draft ?: return
@@ -125,7 +140,13 @@ class PlanViewModel(
             } else {
                 null
             }
-            val targets = stopTargets + listOfNotNull(depotTarget)
+            val homeText = current.homeText
+            val homeTarget = if (current.endOption == EndOption.RETURN_HOME && homeText.isNotBlank() && current.homeLocation == null) {
+                homeKey(homeText) to homeText.withAuckland()
+            } else {
+                null
+            }
+            val targets = stopTargets + listOfNotNull(depotTarget, homeTarget)
             if (targets.isEmpty()) {
                 _state.update { it.copy(message = "All pins are already placed.") }
                 return@launch
@@ -142,7 +163,7 @@ class PlanViewModel(
                             try {
                                 val candidate = api.searchPlace(query)
                                 val location = candidate?.location
-                                val status = if (key.startsWith("depot:")) {
+                                val status = if (key.startsWith("depot:") || key.startsWith("home:")) {
                                     when {
                                         candidate == null -> GeocodeStatus.NOT_FOUND
                                         Geo.inAuckland(candidate.location) -> GeocodeStatus.OK
@@ -269,8 +290,36 @@ class PlanViewModel(
         val depotLoc = current.depotLocation
         val depot = depotLoc?.let { if (it.status != LocationEntity.NOT_FOUND) LatLng(it.lat!!, it.lng!!) else null }
         if (depot == null) {
-            _state.update { it.copy(message = "Enter the depot address and find its pin first.") }
+            val msg = if (current.depotText.isBlank()) {
+                "Set your depot address in Settings first."
+            } else {
+                "Tap Find pins to locate the depot first."
+            }
+            _state.update { it.copy(message = msg) }
             return
+        }
+        val destination = when (current.endOption) {
+            EndOption.RETURN_HOME -> {
+                val homeLoc = current.homeLocation
+                val homePt = homeLoc?.let {
+                    if (it.status != LocationEntity.NOT_FOUND && it.lat != null && it.lng != null) {
+                        LatLng(it.lat, it.lng)
+                    } else {
+                        null
+                    }
+                }
+                if (homePt == null) {
+                    val msg = if (current.homeText.isBlank()) {
+                        "Set your home address in Settings first."
+                    } else {
+                        "Tap Find pins to locate your home address first."
+                    }
+                    _state.update { it.copy(message = msg) }
+                    return
+                }
+                homePt
+            }
+            EndOption.LOOP_TO_START, EndOption.LAST_STOP -> depot
         }
         val unreadable = draft.stops.count { it.address == null }
         if (unreadable > 0) {
@@ -293,7 +342,7 @@ class PlanViewModel(
             val plan = try {
                 if (points.size > MAX_WAYPOINTS) error("too many stops")
                 val optimise = current.mode == OrderMode.OPTIMISED
-                val result = api.computeRoute(depot, depot, pointsInMode, optimise)
+                val result = api.computeRoute(depot, destination, pointsInMode, optimise)
                 val finalOrder = result.optimizedOrder?.map { keysInMode[it] } ?: keysInMode
                 RunPlan(
                     mode = current.mode,
@@ -313,7 +362,7 @@ class PlanViewModel(
                     endOption = current.endOption,
                     order = localKeys,
                     encodedPolyline = null,
-                    legs = approximateLegs(depot, localPoints),
+                    legs = approximateLegs(depot, destination, localPoints),
                     source = PlanSource.LOCAL_APPROXIMATE,
                 )
             }
@@ -349,7 +398,8 @@ class PlanViewModel(
     private fun refreshLocations() {
         viewModelScope.launch {
             val draft = _state.value.draft ?: return@launch
-            val keys = stopKeys(draft) + depotKey(_state.value.depotText)
+            val state = _state.value
+            val keys = stopKeys(draft) + depotKey(state.depotText) + homeKey(state.homeText)
             _state.update { it.copy(locations = repository.locations(keys)) }
         }
     }
@@ -362,8 +412,8 @@ class PlanViewModel(
             )
         }
 
-    private fun approximateLegs(depot: LatLng, points: List<LatLng>): List<RouteLeg> {
-        val chain = listOf(depot) + points + listOf(depot)
+    private fun approximateLegs(origin: LatLng, destination: LatLng, points: List<LatLng>): List<RouteLeg> {
+        val chain = listOf(origin) + points + listOf(destination)
         return chain.zipWithNext { a, b ->
             val metres = Geo.distanceMeters(a, b) * APPROX_ROAD_FACTOR
             RouteLeg(metres.toInt(), (metres / APPROX_SPEED_MS).toInt())

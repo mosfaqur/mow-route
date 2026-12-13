@@ -1,8 +1,10 @@
 # Secrets and local config
 secrets.properties
+local-contacts.properties
 local.properties
 *.jks
 *.keystore
+*.docx
 
 # Client data (never commit)
 samples/

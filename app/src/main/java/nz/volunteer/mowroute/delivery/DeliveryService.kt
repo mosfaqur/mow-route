@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import nz.volunteer.mowroute.LOG_TAG
 import nz.volunteer.mowroute.MainActivity
+import nz.volunteer.mowroute.R
 import nz.volunteer.mowroute.data.MealTimerStore
 import nz.volunteer.mowroute.data.SheetRepository
 import nz.volunteer.mowroute.parser.delivery.DeliveryOutcome
@@ -152,8 +153,8 @@ class DeliveryService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_directions)
-            .setContentTitle("MOW Route")
+            .setSmallIcon(R.drawable.ic_red_cross)
+            .setContentTitle("Red Cross · MOW Route")
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)
@@ -161,8 +162,8 @@ class DeliveryService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(
                 NotificationCompat.Builder(this, CHANNEL_ID)
-                    .setSmallIcon(android.R.drawable.ic_menu_directions)
-                    .setContentTitle("MOW Route")
+                    .setSmallIcon(R.drawable.ic_red_cross)
+                    .setContentTitle("Red Cross · MOW Route")
                     .setContentText("Delivery in progress")
                     .build(),
             )

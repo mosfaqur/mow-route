@@ -17,6 +17,7 @@ import nz.volunteer.mowroute.delivery.DeliveryService
 import nz.volunteer.mowroute.delivery.DeliverySession
 import nz.volunteer.mowroute.parser.delivery.DeliveryOutcome
 import nz.volunteer.mowroute.parser.delivery.DeliveryRules
+import nz.volunteer.mowroute.parser.delivery.FollowUpTag
 
 data class DeliveryUiState(
     val loaded: Boolean = false,
@@ -26,6 +27,8 @@ data class DeliveryUiState(
     /** Null until the first GPS fix. */
     val speedMs: Float? = null,
     val mealStartedAt: Long? = null,
+    val draftFollowUpTags: Set<FollowUpTag> = emptySet(),
+    val draftNote: String = "",
     val message: String? = null,
 ) {
     val next: RouteStop? get() = stops.firstOrNull { it.key !in outcomes }
@@ -74,6 +77,21 @@ class DeliveryViewModel(
         }
     }
 
+    fun toggleFollowUpTag(tag: FollowUpTag) {
+        _state.update { current ->
+            val updated = if (tag in current.draftFollowUpTags) {
+                current.draftFollowUpTags - tag
+            } else {
+                current.draftFollowUpTags + tag
+            }
+            current.copy(draftFollowUpTags = updated)
+        }
+    }
+
+    fun setDraftNote(note: String) {
+        _state.update { it.copy(draftNote = note) }
+    }
+
     fun record(outcome: DeliveryOutcome) {
         val current = _state.value
         val next = current.next ?: return
@@ -83,9 +101,10 @@ class DeliveryViewModel(
         }
         val now = System.currentTimeMillis()
         val mealOut = DeliveryRules.mealOutMinutes(current.mealStartedAt, now)
+        val note = DeliveryRules.formatFollowUpNote(current.draftFollowUpTags, current.draftNote)
         viewModelScope.launch {
-            repository.recordOutcome(runId, next.key, outcome, now, mealOut)
-            _state.update { it.copy(message = null) }
+            repository.recordOutcome(runId, next.key, outcome, now, mealOut, note)
+            _state.update { it.copy(message = null, draftFollowUpTags = emptySet(), draftNote = "") }
         }
     }
 
@@ -93,7 +112,11 @@ class DeliveryViewModel(
         viewModelScope.launch {
             val cleared = repository.undoLastOutcome(runId)
             _state.update {
-                it.copy(message = if (cleared == null) "Nothing to undo." else null)
+                it.copy(
+                    draftFollowUpTags = emptySet(),
+                    draftNote = "",
+                    message = if (cleared == null) "Nothing to undo." else null,
+                )
             }
         }
     }

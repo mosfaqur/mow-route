@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed as lazyRowItemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -35,12 +37,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +59,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.android.gms.maps.CameraUpdateFactory
@@ -87,12 +92,28 @@ import nz.volunteer.mowroute.parser.sheet.Stop
 fun PlanScreen(
     onBack: () -> Unit,
     onStartDelivery: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
     vm: PlanViewModel = viewModel(),
 ) {
     val ui by vm.state.collectAsStateWithLifecycle()
     val draft = ui.draft
     var fullMap by remember { mutableStateOf(false) }
     var selectedStopKey by remember { mutableStateOf<String?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, vm) {
+        var firstResume = true
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (firstResume) {
+                    firstResume = false
+                } else {
+                    vm.reloadAddresses()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     BackHandler(enabled = fullMap) {
         if (selectedStopKey != null) selectedStopKey = null else fullMap = false
     }
@@ -217,6 +238,10 @@ fun PlanScreen(
         loc != null && (loc.lat == null || loc.lng == null || loc.status == LocationEntity.NOT_FOUND)
     }
     val depotNeedsLocate = ui.depotText.isNotBlank() && ui.depotLocation == null
+    val homeNeedsLocate = ui.endOption == EndOption.RETURN_HOME && ui.homeText.isNotBlank() && ui.homeLocation == null
+    val depotMissingOrInvalid = ui.depotText.isBlank() || ui.depotLocation?.status == LocationEntity.NOT_FOUND
+    val homeMissingOrInvalid = ui.endOption == EndOption.RETURN_HOME &&
+        (ui.homeText.isBlank() || ui.homeLocation?.status == LocationEntity.NOT_FOUND)
 
     Scaffold(
         topBar = {
@@ -313,18 +338,20 @@ fun PlanScreen(
                 item { Text(busy, style = MaterialTheme.typography.bodySmall) }
             }
 
-            item { DepotCard(ui, vm) }
-
-            if (unlocatedStops > 0 || depotNeedsLocate || notFoundStops > 0) {
+            if (unlocatedStops > 0 || depotNeedsLocate || homeNeedsLocate || notFoundStops > 0) {
                 item {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (unlocatedStops > 0 || depotNeedsLocate) {
-                                val missingText = buildString {
-                                    if (unlocatedStops > 0) append("$unlocatedStops stop(s)")
-                                    if (unlocatedStops > 0 && depotNeedsLocate) append(" and ")
-                                    if (depotNeedsLocate) append("depot")
-                                    append(" need a map pin.")
+                            if (unlocatedStops > 0 || depotNeedsLocate || homeNeedsLocate) {
+                                val parts = buildList {
+                                    if (unlocatedStops > 0) add("$unlocatedStops stop(s)")
+                                    if (depotNeedsLocate) add("depot")
+                                    if (homeNeedsLocate) add("home address")
+                                }
+                                val missingText = if (parts.size == 1 && !parts[0].endsWith(")")) {
+                                    "${parts[0]} needs a map pin."
+                                } else {
+                                    parts.joinToString(", ") + " need a map pin."
                                 }
                                 Text(missingText, style = MaterialTheme.typography.bodyMedium)
                                 Button(
@@ -367,6 +394,18 @@ fun PlanScreen(
 
             item { OptionsCard(ui, vm) }
 
+            if (depotMissingOrInvalid || homeMissingOrInvalid) {
+                item {
+                    AddressSetupCard(
+                        depotBlank = ui.depotText.isBlank(),
+                        depotNotFound = ui.depotLocation?.status == LocationEntity.NOT_FOUND,
+                        homeBlank = ui.endOption == EndOption.RETURN_HOME && ui.homeText.isBlank(),
+                        homeNotFound = ui.endOption == EndOption.RETURN_HOME && ui.homeLocation?.status == LocationEntity.NOT_FOUND,
+                        onOpenSettings = onOpenSettings,
+                    )
+                }
+            }
+
             ui.plan?.let { plan ->
                 item {
                     val (metres, seconds) = nz.volunteer.mowroute.parser.route.RouteTotals.summarise(
@@ -400,53 +439,110 @@ fun PlanScreen(
     }
 }
 
-/** Order and route-end choices: one line each. Order opens a menu, so four options never wrap. */
+/** Order and route-end selectors laid out side-by-side so buttons match in shape and height. */
 @Composable
 private fun OptionsCard(ui: PlanUiState, vm: PlanViewModel) {
-    var orderMenu by remember { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Order", style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(52.dp))
-                Box {
-                    OutlinedButton(
-                        onClick = { orderMenu = true },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        modifier = Modifier
-                            .heightIn(min = 44.dp)
-                            .semantics { contentDescription = "Order mode: ${modeLabel(ui.mode)}" },
-                    ) { Text("${modeLabel(ui.mode)}  ▾", style = MaterialTheme.typography.labelLarge) }
-                    DropdownMenu(expanded = orderMenu, onDismissRequest = { orderMenu = false }) {
-                        OrderMode.values().forEach { mode ->
-                            DropdownMenuItem(
-                                text = { Text(modeLabel(mode), style = MaterialTheme.typography.bodyMedium) },
-                                onClick = {
-                                    vm.setMode(mode)
-                                    orderMenu = false
-                                },
-                            )
-                        }
-                    }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OptionDropdown(
+                title = "Order",
+                selectedLabel = modeLabel(ui.mode),
+                selectedOption = ui.mode,
+                options = OrderMode.values().toList(),
+                optionLabel = ::modeLabel,
+                contentDesc = "Order mode: ${modeLabel(ui.mode)}",
+                onSelect = vm::setMode,
+                modifier = Modifier.weight(1f),
+            )
+            OptionDropdown(
+                title = "Ends",
+                selectedLabel = endShortLabel(ui.endOption),
+                selectedOption = ui.endOption,
+                options = listOf(EndOption.LOOP_TO_START, EndOption.LAST_STOP, EndOption.RETURN_HOME),
+                optionLabel = ::endMenuLabel,
+                contentDesc = "Route ends: ${endMenuLabel(ui.endOption)}",
+                onSelect = vm::setEnd,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun <T> OptionDropdown(
+    title: String,
+    selectedLabel: String,
+    selectedOption: T,
+    options: List<T>,
+    optionLabel: (T) -> String,
+    contentDesc: String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Box(Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { expanded = true },
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = contentDesc },
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = selectedLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_down),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Ends", style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(52.dp))
-                val chipColors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                FilterChip(
-                    selected = ui.endOption == EndOption.LOOP_TO_START,
-                    onClick = { vm.setEnd(EndOption.LOOP_TO_START) },
-                    colors = chipColors,
-                    label = { Text("Back to depot", style = MaterialTheme.typography.labelMedium) },
-                )
-                FilterChip(
-                    selected = ui.endOption == EndOption.LAST_STOP,
-                    onClick = { vm.setEnd(EndOption.LAST_STOP) },
-                    colors = chipColors,
-                    label = { Text("At last stop", style = MaterialTheme.typography.labelMedium) },
-                )
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEach { option ->
+                    val active = option == selectedOption
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = optionLabel(option),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
+                        },
+                        onClick = {
+                            onSelect(option)
+                            expanded = false
+                        },
+                    )
+                }
             }
         }
     }
@@ -459,62 +555,45 @@ private fun modeLabel(mode: OrderMode): String = when (mode) {
     OrderMode.CUSTOM -> "Custom"
 }
 
+private fun endShortLabel(option: EndOption): String = when (option) {
+    EndOption.LOOP_TO_START -> "Depot"
+    EndOption.LAST_STOP -> "Last stop"
+    EndOption.RETURN_HOME -> "Home"
+}
+
+private fun endMenuLabel(option: EndOption): String = when (option) {
+    EndOption.LOOP_TO_START -> "Back to depot"
+    EndOption.LAST_STOP -> "At last stop"
+    EndOption.RETURN_HOME -> "Return home"
+}
+
 @Composable
-private fun DepotCard(ui: PlanUiState, vm: PlanViewModel) {
-    val saved = ui.depotText
-    val location = ui.depotLocation
-    var editing by remember(saved) { mutableStateOf(saved.isBlank()) }
-    var text by remember(saved) { mutableStateOf(saved) }
-    val pinStatus = when {
-        location == null -> "No pin yet."
-        location.status == LocationEntity.NOT_FOUND -> "No pin found. Check the address."
-        location.status == LocationEntity.CHECK -> "Check: ${location.formatted ?: "outside Auckland"}"
-        else -> "Pin found."
+private fun AddressSetupCard(
+    depotBlank: Boolean,
+    depotNotFound: Boolean,
+    homeBlank: Boolean,
+    homeNotFound: Boolean,
+    onOpenSettings: () -> Unit,
+) {
+    val messages = buildList {
+        if (depotBlank) add("Set your depot address in Settings to plan a route.")
+        else if (depotNotFound) add("Depot pin not found. Check the depot address in Settings.")
+        if (homeBlank) add("Set your home address in Settings to return home.")
+        else if (homeNotFound) add("Home pin not found. Check your home address in Settings.")
     }
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (!editing && saved.isNotBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Depot (start and end) · $pinStatus", style = MaterialTheme.typography.labelSmall)
-                        Text(saved, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    TextButton(onClick = { editing = true }) { Text("Change") }
-                }
-            } else {
-                Text("Depot address", style = MaterialTheme.typography.labelLarge)
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text("Depot address") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    if (text.isBlank()) "Enter the depot address." else pinStatus,
-                    style = MaterialTheme.typography.labelSmall,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            vm.setDepot(text)
-                            editing = false
-                        },
-                        enabled = text.isNotBlank(),
-                    ) { Text("Save depot") }
-                    // Find pins uses the saved depot, so save what is typed first.
-                    Button(
-                        onClick = {
-                            vm.setDepot(text)
-                            vm.locate()
-                            editing = false
-                        },
-                        enabled = ui.busy == null && text.isNotBlank(),
-                    ) { Text("Find pins") }
-                    if (saved.isNotBlank()) {
-                        TextButton(onClick = { text = saved; editing = false }) { Text("Cancel") }
-                    }
-                }
-            }
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                messages.joinToString(" "),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (depotNotFound || homeNotFound) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedButton(onClick = onOpenSettings) { Text("Settings") }
         }
     }
 }
@@ -531,13 +610,21 @@ private fun PlanMap(
 ) {
     val density = LocalDensity.current
     val depot = ui.depotLocation?.takeIf { it.lat != null && it.lng != null && it.status != LocationEntity.NOT_FOUND }
+    val home = if (ui.endOption == EndOption.RETURN_HOME) {
+        ui.homeLocation?.takeIf { it.lat != null && it.lng != null && it.status != LocationEntity.NOT_FOUND }
+    } else {
+        null
+    }
     val stopPins = ui.order.mapIndexedNotNull { index, key ->
         val loc = ui.locations[key] ?: return@mapIndexedNotNull null
         if (loc.lat == null || loc.lng == null) return@mapIndexedNotNull null
         val stop = draft.stops.firstOrNull { it.address?.key == key }
         Triple(key, index + 1, Pin(loc, stop?.address?.display ?: key))
     }
-    val points = listOfNotNull(depot?.let { LatLng(it.lat!!, it.lng!!) }) + stopPins.map { it.third.point }
+    val points = listOfNotNull(
+        depot?.let { LatLng(it.lat!!, it.lng!!) },
+        home?.let { LatLng(it.lat!!, it.lng!!) },
+    ) + stopPins.map { it.third.point }
     val center = if (points.isEmpty()) LatLng(-36.8485, 174.7633) else LatLng(
         points.map { it.lat }.average(), points.map { it.lng }.average(),
     )
@@ -545,10 +632,10 @@ private fun PlanMap(
         position = CameraPosition.fromLatLngZoom(GmsLatLng(center.lat, center.lng), 12f)
     }
     var mapLoaded by remember { mutableStateOf(false) }
-    var fittedCount by remember { mutableStateOf(-1) }
-    LaunchedEffect(points.size, mapLoaded) {
-        if (!mapLoaded || points.isEmpty() || fittedCount == points.size) return@LaunchedEffect
-        fittedCount = points.size
+    var fittedPoints by remember { mutableStateOf<List<LatLng>>(emptyList()) }
+    LaunchedEffect(points, mapLoaded) {
+        if (!mapLoaded || points.isEmpty() || fittedPoints == points) return@LaunchedEffect
+        fittedPoints = points
         if (points.size == 1) {
             camera.move(CameraUpdateFactory.newLatLngZoom(GmsLatLng(points[0].lat, points[0].lng), 14f))
         } else {
@@ -578,8 +665,18 @@ private fun PlanMap(
             }
             Marker(
                 state = rememberUpdatedMarkerState(position = GmsLatLng(loc.lat!!, loc.lng!!)),
-                title = "Depot (start and end)",
+                title = if (ui.endOption == EndOption.LOOP_TO_START) "Depot (start and end)" else "Depot (start)",
                 icon = depotIcon ?: BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN),
+            )
+        }
+        home?.let { loc ->
+            val homeIcon = remember(mapLoaded) {
+                if (mapLoaded) numberedMarkerDescriptor("H", AndroidColor.parseColor("#0F766E"), false, density.density) else null
+            }
+            Marker(
+                state = rememberUpdatedMarkerState(position = GmsLatLng(loc.lat!!, loc.lng!!)),
+                title = "Volunteer home (end)",
+                icon = homeIcon ?: BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_CYAN),
             )
         }
         stopPins.forEach { (key, number, pin) ->

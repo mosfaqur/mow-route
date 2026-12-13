@@ -25,6 +25,18 @@ android {
         }
         versionCode = 1
         versionName = "1.0.0"
+
+        // Optional local-contacts.properties (git-ignored) keeps coordinator emails and phone numbers out of git.
+        val contactsFile = rootProject.file("local-contacts.properties")
+        val contactProps = Properties().apply {
+            if (contactsFile.exists()) contactsFile.inputStream().use { load(it) }
+        }
+        fun propLiteral(key: String): String =
+            "\"" + (contactProps.getProperty(key) ?: "").replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+        buildConfigField("String", "DEFAULT_RECIPIENT_NAME", propLiteral("DEFAULT_RECIPIENT_NAME"))
+        buildConfigField("String", "DEFAULT_RECIPIENT_ROLE", propLiteral("DEFAULT_RECIPIENT_ROLE"))
+        buildConfigField("String", "DEFAULT_RECIPIENT_EMAIL", propLiteral("DEFAULT_RECIPIENT_EMAIL"))
+        buildConfigField("String", "DEFAULT_COORDINATOR_NUMBER", propLiteral("DEFAULT_COORDINATOR_NUMBER"))
     }
 
     // Release signing is optional in the repo. keystore.properties (git-ignored) holds the keystore path and

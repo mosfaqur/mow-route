@@ -61,7 +61,6 @@ fun AppNav() {
                     }
                 },
                 onScan = { nav.navigate(Routes.scan()) },
-                onLoadTestImages = { nav.navigate(Routes.scan(withTestImages = true)) },
                 onDeleteSheet = { run -> home.deleteRun(run.id) },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
             )
@@ -103,6 +102,7 @@ fun AppNav() {
             PlanScreen(
                 onBack = { nav.popBackStack() },
                 onStartDelivery = { id -> nav.navigate(Routes.delivery(id)) },
+                onOpenSettings = { nav.navigate(Routes.SETTINGS) },
             )
         }
         composable(
@@ -129,7 +129,10 @@ fun AppNav() {
             )
         }
         composable(Routes.SETTINGS) {
-            SettingsScreen(onBack = { nav.popBackStack() })
+            SettingsScreen(
+                onBack = { nav.popBackStack() },
+                onLoadTestImages = { nav.navigate(Routes.scan(withTestImages = true)) },
+            )
         }
     }
 }
