@@ -1,8 +1,14 @@
-# MOW Route
+# MOW Route — New Zealand Red Cross · Meals on Wheels
 
-An Android route and delivery companion for New Zealand Red Cross – Meals on Wheels volunteers. It scans the printed delivery sheet on the phone, reads it on the device, lets you check the result, plans the route, and records each delivery as you drive.
+An Android route and delivery companion for **New Zealand Red Cross – Meals on Wheels** volunteers. It scans the printed delivery sheet on the phone, reads it on the device, lets you check the result, plans the route, and records each delivery as you drive.
 
-*Volunteer-built internal app for Meals on Wheels runs.*
+*Volunteer-built internal app for New Zealand Red Cross – Meals on Wheels runs.*
+
+## Red Cross Branding
+
+- **Launcher & Home header**: `#C8102E` crimson cross emblem on white (`ic_launcher_foreground`, `ic_red_cross`) paired with the `New Zealand Red Cross · Meals on Wheels` header badge on Home.
+- **High-contrast Red & Slate theme**: Custom light and dark Material 3 colour palettes designed for daylight legibility and night driving.
+- **Reports & notifications**: Branded `NEW ZEALAND RED CROSS · MEALS ON WHEELS` crimson emblem header on exported A4 PDF reports, `New Zealand Red Cross – Meals on Wheels` header lines on copied/shared text and Gmail PDF drafts, and `Red Cross · MOW Route` on the ongoing delivery notification.
 
 ## What it does
 
@@ -18,7 +24,7 @@ An Android route and delivery companion for New Zealand Red Cross – Meals on W
 
 <table>
   <tr>
-    <td align="center"><strong>Home</strong><br><img src="docs/snapshots/01-home.png" width="210" alt="Home screen"/></td>
+    <td align="center"><strong>Home (Red Cross badge)</strong><br><img src="docs/snapshots/01-home.png" width="210" alt="Home screen with New Zealand Red Cross badge"/></td>
     <td align="center"><strong>Scan</strong><br><img src="docs/snapshots/02-scan.png" width="210" alt="Scan screen"/></td>
     <td align="center"><strong>Review</strong><br><img src="docs/snapshots/03-review.png" width="210" alt="Review screen"/></td>
     <td align="center"><strong>Plan route</strong><br><img src="docs/snapshots/04-plan.png" width="210" alt="Plan route screen"/></td>
@@ -26,7 +32,7 @@ An Android route and delivery companion for New Zealand Red Cross – Meals on W
   <tr>
     <td align="center"><strong>Deliver (dark theme)</strong><br><img src="docs/snapshots/05-delivery-dark.png" width="210" alt="Delivery screen in dark theme"/></td>
     <td align="center"><strong>Run summary</strong><br><img src="docs/snapshots/06-summary.png" width="210" alt="Run summary screen"/></td>
-    <td align="center"><strong>Single-page PDF report</strong><br><img src="docs/snapshots/07-pdf-report.png" width="210" alt="Single-page A4 PDF report"/></td>
+    <td align="center"><strong>Single-page PDF report (Red Cross header)</strong><br><img src="docs/snapshots/07-pdf-report.png" width="210" alt="Single-page A4 PDF report with Red Cross branding"/></td>
     <td align="center"><strong>Settings</strong><br><img src="docs/snapshots/08-settings.png" width="210" alt="Settings screen"/></td>
   </tr>
 </table>
