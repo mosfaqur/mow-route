@@ -7,7 +7,7 @@ An Android route and delivery companion for **New Zealand Red Cross – Meals on
 ## Red Cross Branding
 
 - **Launcher & Home header**: `#C8102E` crimson cross emblem on white (`ic_launcher_foreground`, `ic_red_cross`) paired with the `New Zealand Red Cross · Meals on Wheels` header badge on Home.
-- **High-contrast Red & Slate theme**: Custom light and dark Material 3 colour palettes designed for daylight legibility and night driving.
+- **High-contrast Red & Slate theme**: Custom light and dark Material 3 colour palettes designed for daylight legibility and night driving, switchable between `Auto`, `Light`, and `Dark` in **Settings → Appearance**.
 - **Reports & notifications**: Branded `NEW ZEALAND RED CROSS · MEALS ON WHEELS` crimson emblem header on exported A4 PDF reports, `New Zealand Red Cross – Meals on Wheels` header lines on copied/shared text and Gmail PDF drafts, and `Red Cross · MOW Route` on the ongoing delivery notification.
 
 ## What it does
@@ -30,7 +30,7 @@ An Android route and delivery companion for **New Zealand Red Cross – Meals on
     <td align="center"><strong>Plan route</strong><br><img src="docs/snapshots/04-plan.png" width="210" alt="Plan route screen"/></td>
   </tr>
   <tr>
-    <td align="center"><strong>Deliver (dark theme)</strong><br><img src="docs/snapshots/05-delivery-dark.png" width="210" alt="Delivery screen in dark theme"/></td>
+    <td align="center"><strong>Deliver</strong><br><img src="docs/snapshots/05-delivery.png" width="210" alt="Delivery screen"/></td>
     <td align="center"><strong>Run summary</strong><br><img src="docs/snapshots/06-summary.png" width="210" alt="Run summary screen"/></td>
     <td align="center"><strong>Single-page PDF report (Red Cross header)</strong><br><img src="docs/snapshots/07-pdf-report.png" width="210" alt="Single-page A4 PDF report with Red Cross branding"/></td>
     <td align="center"><strong>Settings</strong><br><img src="docs/snapshots/08-settings.png" width="210" alt="Settings screen"/></td>

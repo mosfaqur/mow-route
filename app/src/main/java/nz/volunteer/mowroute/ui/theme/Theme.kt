@@ -1,5 +1,6 @@
 package nz.volunteer.mowroute.ui.theme
 
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -7,8 +8,12 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import nz.volunteer.mowroute.data.ThemeMode
 
 @Immutable
 data class MowSemanticColors(
@@ -117,8 +122,24 @@ private val DarkColorScheme = darkColorScheme(
 
 // High-contrast daylight & dark palette; stop addresses >= 28 sp and meal badges >= 24 sp on Delivery.
 @Composable
-fun MOWRouteTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun MOWRouteTheme(
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    content: @Composable () -> Unit,
+) {
+    val dark = when (themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !dark
+            controller.isAppearanceLightNavigationBars = !dark
+        }
+    }
     val colors = if (dark) DarkColorScheme else LightColorScheme
     val semantics = if (dark) DarkSemanticColors else LightSemanticColors
     CompositionLocalProvider(LocalMowColors provides semantics) {

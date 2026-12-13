@@ -23,6 +23,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -44,12 +47,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import nz.volunteer.mowroute.BuildConfig
 import nz.volunteer.mowroute.R
 import nz.volunteer.mowroute.data.AppSettings
 import nz.volunteer.mowroute.data.DepotStore
 import nz.volunteer.mowroute.data.SheetRepository
+import nz.volunteer.mowroute.data.ThemeMode
 import nz.volunteer.mowroute.parser.delivery.DeliveryRules
 
 /** Settings the volunteer can change. Everything stays on this phone. */
@@ -272,6 +277,22 @@ fun SettingsScreen(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            val themeMode by AppSettings.observeThemeMode(context).collectAsStateWithLifecycle()
+            Text("Appearance", style = MaterialTheme.typography.titleMedium)
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                val modes = ThemeMode.values()
+                modes.forEachIndexed { index, mode ->
+                    SegmentedButton(
+                        selected = themeMode == mode,
+                        onClick = { settings.themeMode = mode },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(mode.label, maxLines = 1)
+                    }
+                }
+            }
+
             Text("Volunteer contact", style = MaterialTheme.typography.titleMedium)
             Text(
                 "Shown on your exported PDF and shared reports. Kept on this phone until you share a report.",

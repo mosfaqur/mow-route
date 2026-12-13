@@ -1,8 +1,23 @@
 package nz.volunteer.mowroute.data
 
 import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import nz.volunteer.mowroute.BuildConfig
 import nz.volunteer.mowroute.parser.delivery.DeliveryRules
+
+/** Display theme preference stored only on this phone. */
+enum class ThemeMode(val key: String, val label: String) {
+    SYSTEM("system", "Auto"),
+    LIGHT("light", "Light"),
+    DARK("dark", "Dark"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?): ThemeMode = values().firstOrNull { it.key == key } ?: SYSTEM
+    }
+}
 
 /**
  * Settings the volunteer can change. Kept only on this phone. Addresses are held separately by
@@ -71,6 +86,16 @@ class AppSettings(context: Context) {
         get() = prefs.getString(KEY_RECIPIENT_ROLE, BuildConfig.DEFAULT_RECIPIENT_ROLE).orEmpty()
         set(value) = prefs.edit().putString(KEY_RECIPIENT_ROLE, value.trim()).apply()
 
+    /** Preferred app display theme (Auto follows device dark/light mode). */
+    var themeMode: ThemeMode
+        get() = ThemeMode.fromKey(prefs.getString(KEY_THEME, ThemeMode.SYSTEM.key))
+        set(value) {
+            prefs.edit().putString(KEY_THEME, value.key).apply()
+            mutableThemeFlow(appContext).value = value
+        }
+
+    private val appContext = context.applicationContext
+
     /** Default recipient email address for one-tap PDF report drafts. */
     var reportRecipientEmail: String
         get() = prefs.getString(KEY_RECIPIENT_EMAIL, BuildConfig.DEFAULT_RECIPIENT_EMAIL).orEmpty()
@@ -96,5 +121,19 @@ class AppSettings(context: Context) {
         private const val KEY_RECIPIENT_NAME = "recipient_name"
         private const val KEY_RECIPIENT_ROLE = "recipient_role"
         private const val KEY_RECIPIENT_EMAIL = "recipient_email"
+        private const val KEY_THEME = "theme_mode"
+
+        @Volatile
+        private var themeFlow: MutableStateFlow<ThemeMode>? = null
+
+        private fun mutableThemeFlow(context: Context): MutableStateFlow<ThemeMode> {
+            themeFlow?.let { return it }
+            return synchronized(this) {
+                themeFlow ?: MutableStateFlow(AppSettings(context).themeMode).also { themeFlow = it }
+            }
+        }
+
+        fun observeThemeMode(context: Context): StateFlow<ThemeMode> =
+            mutableThemeFlow(context).asStateFlow()
     }
 }

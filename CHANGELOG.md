@@ -5,6 +5,7 @@ All notable changes to **MOW Route** are documented in this file.
 ## [Unreleased] - 2026-12-13
 
 ### Added
+- Appearance selector in Settings (`Auto`, `Light`, `Dark` segmented buttons via `ThemeMode` and `AppSettings.observeThemeMode`), switching `MOWRouteTheme` and system status/navigation bar contrast immediately.
 - High-contrast red & slate light and dark Material 3 color theme (`MOWRouteTheme` and `MowTheme.colors`) with Red Cross emblem launcher icon (`ic_launcher_foreground` `#C8102E` on `#FFFFFF`), Home top-bar badge (`New Zealand Red Cross · Meals on Wheels`), notification branding, and Red Cross – Meals on Wheels PDF/text/email report headers.
 - Consistent top bars with Back navigation and safe-area padding across Home, Scan, Review, Plan, Delivery, Summary, and Settings.
 - Meal badges (`24 sp`) and `28 sp` stop addresses on Delivery, a configurable delivery cutoff warning (`13:30` / `1:30 PM` default), quick follow-up chips (`Not sighted`, `Client unwell`, `Hard to find`, `Meals short`) + stop note (`SheetDatabase` v6, `MIGRATION_5_6`), and a sticky outcome bar with `Delivered`, `Left in cooler (not sighted)`, `No answer`, `Can't deliver`, and `Skip`.

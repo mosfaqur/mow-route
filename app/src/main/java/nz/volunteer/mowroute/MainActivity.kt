@@ -5,6 +5,9 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import nz.volunteer.mowroute.data.AppSettings
 import nz.volunteer.mowroute.ui.nav.AppNav
 import nz.volunteer.mowroute.ui.theme.MOWRouteTheme
 
@@ -17,7 +20,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         Log.i(LOG_TAG, "MainActivity created")
         setContent {
-            MOWRouteTheme {
+            val themeMode by AppSettings.observeThemeMode(this).collectAsStateWithLifecycle()
+            MOWRouteTheme(themeMode = themeMode) {
                 AppNav()
             }
         }
